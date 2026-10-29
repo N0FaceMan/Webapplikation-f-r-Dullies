@@ -18,7 +18,8 @@ $(function () {
     weather: "https://api.open-meteo.com/v1/forecast",
     charging: "https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/data/ch.bfe.ladestellen-elektromobilitaet.json",
     geoSearch: "https://api3.geo.admin.ch/rest/services/api/SearchServer",
-    highchartsFallback: "https://code.highcharts.com/highcharts.js"
+    highchartsFallback: "https://code.highcharts.com/highcharts.js",
+    raceRoomLeaderboard: "/api/raceroom-leaderboard"
   };
 
   let chargingStationsPromise = null;
@@ -506,15 +507,17 @@ $(function () {
       .slice(0, 5);
   }
 
-  function renderChargingStations(stations, originLabel) {
+  function renderChargingStations(stations, originLabel, updateHeading = true) {
     const $result = $("#charging-result");
     currentStations = stations;
-    $("#charging-title").text(`Die fünf nächsten Tankstellen in ${originLabel}`);
+    if (updateHeading) {
+      $("#charging-title").text(`Die 5 nächsten Ladestationen in ${originLabel}`);
+    }
 
     const $list = $("<div>", {
       class: "charging-list",
       role: "list",
-      "aria-label": `Nächste Tankstellen in ${originLabel}`
+      "aria-label": `Nächste Ladestationen in ${originLabel}`
     });
 
     stations.forEach(function (station, index) {
@@ -552,7 +555,7 @@ $(function () {
     $result.empty().append(
       $("<p>", {
         class: "small fw-semibold text-center mb-1",
-        text: `Die fünf nächsten Tankstellen in ${originLabel}`
+        text: `Die 5 nächsten Ladestationen in ${originLabel}`
       }),
       $list
     );
@@ -569,7 +572,7 @@ $(function () {
 
     loadChargingData()
       .done(function (stations) {
-        renderChargingStations(nearestStations(stations, LENZBURG), "Lenzburg");
+        renderChargingStations(nearestStations(stations, LENZBURG), "Lenzburg", false);
       })
       .fail(function (xhr) {
         showError($result, requestErrorMessage(xhr));
@@ -597,7 +600,7 @@ $(function () {
     }
 
     beginRequest($button, "Suche …");
-    showLoading($result, `Standort und Tankstellen für „${searchText}“ werden gesucht …`);
+    showLoading($result, `Standort und Ladestationen für „${searchText}“ werden gesucht …`);
 
     $.when(geocodeLocation(searchText), loadChargingData())
       .done(function (origin, stations) {
@@ -766,6 +769,117 @@ $(function () {
     });
   }
 
+  function formatRaceRoomNumber(value, maximumFractionDigits) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) {
+      return "–";
+    }
+
+    return new Intl.NumberFormat("de-CH", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: maximumFractionDigits
+    }).format(number);
+  }
+
+  function renderRaceRoomLeaderboard(payload) {
+    const $result = $("#leaderboard-result");
+    const drivers = payload && Array.isArray(payload.results) ? payload.results.slice(0, 10) : [];
+
+    if (!drivers.length) {
+      showError($result, "RaceRoom hat momentan keine Ranglisteneinträge zurückgegeben.");
+      return;
+    }
+
+    const $table = $("<table>", {
+      class: "table table-hover align-middle leaderboard-table mb-0"
+    });
+    const $head = $("<thead>").append(
+      $("<tr>").append(
+        $("<th>", { scope: "col", text: "World" }),
+        $("<th>", { scope: "col", text: "Driver" }),
+        $("<th>", { scope: "col", class: "text-end", text: "Rating" }),
+        $("<th>", { scope: "col", class: "text-end", text: "Reputation" }),
+        $("<th>", { scope: "col", class: "text-end", text: "Races" })
+      )
+    );
+    const $body = $("<tbody>");
+
+    drivers.forEach(function (driver) {
+      const profileUrl = `https://game.raceroomracing.com/users/${encodeURIComponent(driver.userName)}`;
+      const countryCode = String(driver.countryCode || "").toLowerCase();
+      const $driverLink = $("<a>", {
+        class: "leaderboard-driver-link",
+        href: profileUrl,
+        target: "_blank",
+        rel: "noopener noreferrer"
+      });
+
+      if (countryCode) {
+        $driverLink.append(
+          $("<img>", {
+            class: "leaderboard-flag",
+            src: `https://game.raceroomracing.com/assets/flag-${countryCode}.svg`,
+            alt: driver.countryName || countryCode.toUpperCase(),
+            title: driver.countryName || countryCode.toUpperCase()
+          })
+        );
+      }
+
+      $driverLink.append(
+        $("<span>", { class: "leaderboard-driver-name", text: driver.displayName || driver.userName }),
+        $("<span>", { class: "leaderboard-team", text: driver.team || "Privateer" })
+      );
+
+      $body.append(
+        $("<tr>").append(
+          $("<th>", { scope: "row", class: "leaderboard-position", text: driver.position }),
+          $("<td>").append($driverLink),
+          $("<td>", { class: "text-end fw-semibold", text: formatRaceRoomNumber(driver.rating, 0) }),
+          $("<td>", { class: "text-end", text: formatRaceRoomNumber(driver.reputation, 1) }),
+          $("<td>", { class: "text-end", text: formatRaceRoomNumber(driver.racesCompleted, 0) })
+        )
+      );
+    });
+
+    const updatedAt = payload.updatedAt
+      ? new Intl.DateTimeFormat("de-CH", { dateStyle: "short", timeStyle: "medium" }).format(new Date(payload.updatedAt))
+      : "soeben";
+
+    $table.append($head, $body);
+    $result.empty().append(
+      $("<div>", { class: "table-responsive leaderboard-table-wrap" }).append($table),
+      $("<p>", {
+        class: "leaderboard-updated mb-0",
+        text: `Live von RaceRoom · aktualisiert ${updatedAt}`
+      })
+    );
+  }
+
+  function loadRaceRoomLeaderboard() {
+    const $button = $("#btn-leaderboard");
+    const $result = $("#leaderboard-result");
+
+    beginRequest($button, "Rangliste wird geladen …");
+    showLoading($result, "Die aktuelle RaceRoom-Multiplayer-Rangliste wird geladen …");
+
+    $.ajax({
+      url: API.raceRoomLeaderboard,
+      dataType: "json",
+      cache: false
+    })
+      .done(renderRaceRoomLeaderboard)
+      .fail(function (xhr) {
+        if (xhr && xhr.status === 404) {
+          showError($result, "Der Live-Proxy ist nicht aktiv. Bitte das Projekt mit ‚python server.py‘ starten.");
+          return;
+        }
+        showError($result, requestErrorMessage(xhr));
+      })
+      .always(function () {
+        endRequest($button);
+      });
+  }
+
   $("#btn-cat").on("click", loadCat);
   $("#btn-bitcoin").on("click", loadBitcoinPrice);
   $("#btn-weather").on("click", loadWeather);
@@ -774,6 +888,7 @@ $(function () {
   $("#btn-charging-location").on("click", searchChargingByLocation);
   $("#btn-map").on("click", loadMap);
   $("#btn-map-place").on("click", searchPlace);
+  $("#btn-leaderboard").on("click", loadRaceRoomLeaderboard);
 
   $("#charging-location").on("keydown", function (event) {
     if (event.key === "Enter") {
@@ -792,4 +907,6 @@ $(function () {
       searchPlace();
     }
   });
+
+  loadRaceRoomLeaderboard();
 });

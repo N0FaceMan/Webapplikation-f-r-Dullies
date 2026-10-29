@@ -78,16 +78,16 @@
         <section class="col-12 col-lg-6 charging-column" aria-labelledby="charging-title">
           <div class="card feature-card h-100 shadow-sm">
             <div class="feature-header d-flex align-items-center justify-content-center">
-              <h2 class="feature-title" id="charging-title">Die fünf nächsten Tankstellen in Lenzburg</h2>
+              <h2 class="feature-title" id="charging-title">Die 5 nächsten Ladestationen</h2>
             </div>
             <div class="card-body feature-body d-flex flex-column gap-3">
               <div id="charging-result" class="feature-result flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3" aria-live="polite">
                 <svg class="placeholder-icon" aria-hidden="true"><use href="#placeholder-bild"></use></svg>
-                <p class="placeholder-description">Hier erscheinen die fünf nächstgelegenen Tankstellen.</p>
+                <p class="placeholder-description">Hier erscheinen die fünf nächstgelegenen Ladestationen.</p>
               </div>
-              <button id="btn-charging" type="button" class="btn btn-dashboard w-100">Tankstellen finden</button>
+              <button id="btn-charging" type="button" class="btn btn-dashboard w-100">Ladestationen finden</button>
               <div class="input-group">
-                <input id="charging-location" type="search" class="form-control" placeholder="PLZ oder Ortsname" aria-label="PLZ oder Ortsname für die Tankstellensuche">
+                <input id="charging-location" type="search" class="form-control" placeholder="PLZ oder Ortsname" aria-label="PLZ oder Ortsname für die Ladestellensuche">
                 <button id="btn-charging-location" type="button" class="btn btn-outline-primary">Suchen</button>
               </div>
             </div>
@@ -108,6 +108,24 @@
               <div class="input-group">
                 <input id="map-place" type="search" class="form-control" placeholder="Ort, z. B. Aarau" aria-label="Ort für die Kartensuche">
                 <button id="btn-map-place" type="button" class="btn btn-outline-primary">Ort suchen</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="col-12 leaderboard-column" aria-labelledby="leaderboard-title">
+          <div class="card feature-card shadow-sm">
+            <div class="feature-header d-flex align-items-center justify-content-center">
+              <h2 class="feature-title" id="leaderboard-title">Top 10 Multiplayer-Rangliste</h2>
+            </div>
+            <div class="card-body feature-body leaderboard-body d-flex flex-column gap-3">
+              <div id="leaderboard-result" class="feature-result leaderboard-result" aria-live="polite">
+                <svg class="placeholder-icon" aria-hidden="true"><use href="#placeholder-bild"></use></svg>
+                <p class="placeholder-description">Hier erscheinen die zehn bestplatzierten aktiven RaceRoom-Fahrer.</p>
+              </div>
+              <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-2">
+                <button id="btn-leaderboard" type="button" class="btn btn-dashboard flex-grow-1">Rangliste aktualisieren</button>
+                <a class="btn btn-outline-primary" href="https://game.raceroomracing.com/multiplayer-rankings" target="_blank" rel="noopener noreferrer">Vollständige Rangliste</a>
               </div>
             </div>
           </div>
