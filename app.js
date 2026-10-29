@@ -17,7 +17,8 @@ $(function () {
     bitcoin: "https://api.coingecko.com/api/v3/simple/price",
     weather: "https://api.open-meteo.com/v1/forecast",
     charging: "https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/data/ch.bfe.ladestellen-elektromobilitaet.json",
-    geoSearch: "https://api3.geo.admin.ch/rest/services/api/SearchServer"
+    geoSearch: "https://api3.geo.admin.ch/rest/services/api/SearchServer",
+    highchartsFallback: "https://code.highcharts.com/highcharts.js"
   };
 
   let chargingStationsPromise = null;
@@ -26,6 +27,7 @@ $(function () {
   let placeMarker = null;
   let stationLayer = null;
   let stationMarkers = new Map();
+  let highchartsLoadPromise = null;
 
   function showLoading($result, message) {
     $result.empty().append(
@@ -169,7 +171,13 @@ $(function () {
         }
 
         renderWeatherSummary($result, data);
-        renderWeatherChart(data);
+        ensureHighcharts()
+          .done(function () {
+            renderWeatherChart(data);
+          })
+          .fail(function () {
+            showHighchartsError();
+          });
       })
       .fail(function (xhr) {
         showError($result, requestErrorMessage(xhr));
@@ -177,6 +185,31 @@ $(function () {
       .always(function () {
         endRequest($button);
       });
+  }
+
+  function ensureHighcharts() {
+    if (typeof window.Highcharts !== "undefined") {
+      return $.Deferred().resolve(window.Highcharts).promise();
+    }
+
+    if (!highchartsLoadPromise) {
+      highchartsLoadPromise = $.getScript(API.highchartsFallback);
+      highchartsLoadPromise.fail(function () {
+        // Bei einem späteren Klick soll ein erneuter Ladeversuch möglich sein.
+        highchartsLoadPromise = null;
+      });
+    }
+
+    return highchartsLoadPromise;
+  }
+
+  function showHighchartsError() {
+    $("#weather-chart").replaceWith(
+      $("<p>", {
+        class: "result-message result-error",
+        text: "Das Wetter wurde geladen, aber das Diagramm-Modul ist momentan nicht erreichbar. Bitte erneut auf «Wetter laden» klicken."
+      })
+    );
   }
 
   function renderWeatherSummary($result, data) {
@@ -221,13 +254,8 @@ $(function () {
   }
 
   function renderWeatherChart(data) {
-    if (typeof Highcharts === "undefined") {
-      $("#weather-chart").replaceWith(
-        $("<p>", {
-          class: "result-message result-error",
-          text: "Highcharts konnte nicht geladen werden."
-        })
-      );
+    if (typeof window.Highcharts === "undefined") {
+      showHighchartsError();
       return;
     }
 
@@ -239,7 +267,7 @@ $(function () {
       return [new Date(time).getTime(), data.hourly.precipitation[index]];
     });
 
-    Highcharts.chart("weather-chart", {
+    window.Highcharts.chart("weather-chart", {
       chart: {
         backgroundColor: "transparent",
         zooming: { type: "x" }
