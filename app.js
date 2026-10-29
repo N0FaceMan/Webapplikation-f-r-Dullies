@@ -150,15 +150,18 @@ $(function () {
   }
 
   function loadWeather() {
-    const $button = $("#btn-weather");
+    requestWeather(LENZBURG, $("#btn-weather"));
+  }
+
+  function requestWeather(location, $button) {
     const $result = $("#weather-result");
 
     beginRequest($button, "Wird geladen …");
-    showLoading($result, "Die Wetterprognose für Lenzburg wird geladen …");
+    showLoading($result, `Die Wetterprognose für ${location.name} wird geladen …`);
 
     $.getJSON(API.weather, {
-      latitude: LENZBURG.lat,
-      longitude: LENZBURG.lon,
+      latitude: location.lat,
+      longitude: location.lon,
       daily: "temperature_2m_max,temperature_2m_min,precipitation_sum",
       hourly: "temperature_2m,precipitation",
       forecast_days: 5,
@@ -170,7 +173,7 @@ $(function () {
           return;
         }
 
-        renderWeatherSummary($result, data);
+        renderWeatherSummary($result, data, location.name);
         ensureHighcharts()
           .done(function () {
             renderWeatherChart(data);
@@ -183,6 +186,74 @@ $(function () {
         showError($result, requestErrorMessage(xhr));
       })
       .always(function () {
+        endRequest($button);
+      });
+  }
+
+  function geocodeWeatherLocation(searchText) {
+    const parameters = {
+      searchText: searchText,
+      type: "locations",
+      limit: 1
+    };
+
+    if (/^\d{4}$/.test(searchText)) {
+      parameters.origins = "zipcode";
+    }
+
+    return $.getJSON(API.geoSearch, parameters).then(function (data) {
+      if (!data.results || !data.results.length) {
+        return $.Deferred().reject({ status: 404 }).promise();
+      }
+
+      const attributes = data.results[0].attrs;
+      const lat = Number(attributes.lat);
+      const lon = Number(attributes.lon);
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        return $.Deferred().reject({ status: 422 }).promise();
+      }
+
+      return {
+        name: stripHtml(attributes.label) || searchText,
+        lat: lat,
+        lon: lon
+      };
+    });
+  }
+
+  function searchWeather() {
+    const searchText = $("#weather-location").val().trim();
+    const $button = $("#btn-weather-search");
+    const $result = $("#weather-result");
+
+    if (!searchText) {
+      showError($result, "Bitte eine Schweizer PLZ oder einen Ortsnamen eingeben.");
+      $("#weather-location").trigger("focus");
+      return;
+    }
+
+    if (/^\d+$/.test(searchText) && !/^\d{4}$/.test(searchText)) {
+      showError($result, "Bitte eine gültige vierstellige Schweizer PLZ eingeben.");
+      $("#weather-location").trigger("focus");
+      return;
+    }
+
+    beginRequest($button, "Ort wird gesucht …");
+    showLoading($result, `Der Wetterstandort „${searchText}“ wird gesucht …`);
+
+    geocodeWeatherLocation(searchText)
+      .done(function (location) {
+        requestWeather(location, $button);
+      })
+      .fail(function (xhr) {
+        if (xhr && xhr.status === 404) {
+          showError($result, `Zur Eingabe „${searchText}“ wurde kein Schweizer Ort gefunden.`);
+        } else if (xhr && xhr.status === 422) {
+          showError($result, "Für den gefundenen Ort sind keine Koordinaten verfügbar.");
+        } else {
+          showError($result, requestErrorMessage(xhr));
+        }
         endRequest($button);
       });
   }
@@ -207,12 +278,12 @@ $(function () {
     $("#weather-chart").replaceWith(
       $("<p>", {
         class: "result-message result-error",
-        text: "Das Wetter wurde geladen, aber das Diagramm-Modul ist momentan nicht erreichbar. Bitte erneut auf «Wetter laden» klicken."
+        text: "Das Wetter wurde geladen, aber das Diagramm-Modul ist momentan nicht erreichbar. Bitte erneut versuchen."
       })
     );
   }
 
-  function renderWeatherSummary($result, data) {
+  function renderWeatherSummary($result, data, locationName) {
     const date = new Intl.DateTimeFormat("de-CH", {
       weekday: "long",
       day: "2-digit",
@@ -226,7 +297,7 @@ $(function () {
     const $summary = $("<div>", { class: "weather-summary" }).append(
       $("<p>", {
         class: "fw-bold text-center mb-2",
-        text: `Lenzburg, CH – ${date}`
+        text: `${locationName} – ${date}`
       }),
       $("<div>", { class: "row g-2" }).append(
         $("<div>", { class: "col-4" }).append(
@@ -711,6 +782,7 @@ $(function () {
   $("#btn-cat").on("click", loadCat);
   $("#btn-bitcoin").on("click", loadBitcoinPrice);
   $("#btn-weather").on("click", loadWeather);
+  $("#btn-weather-search").on("click", searchWeather);
   $("#btn-charging").on("click", loadChargingForLenzburg);
   $("#btn-charging-postcode").on("click", searchChargingByPostcode);
   $("#btn-map").on("click", loadMap);
@@ -719,6 +791,12 @@ $(function () {
   $("#charging-postcode").on("keydown", function (event) {
     if (event.key === "Enter") {
       searchChargingByPostcode();
+    }
+  });
+
+  $("#weather-location").on("keydown", function (event) {
+    if (event.key === "Enter") {
+      searchWeather();
     }
   });
 
