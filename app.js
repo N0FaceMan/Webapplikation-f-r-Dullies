@@ -19,7 +19,8 @@ $(function () {
     charging: "https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/data/ch.bfe.ladestellen-elektromobilitaet.json",
     geoSearch: "https://api3.geo.admin.ch/rest/services/api/SearchServer",
     highchartsFallback: "https://code.highcharts.com/highcharts.js",
-    raceRoomLeaderboard: "/api/raceroom-leaderboard"
+    raceRoomLeaderboard: "/api/raceroom-leaderboard",
+    raceRoomReader: "https://r.jina.ai/http://game.raceroomracing.com/multiplayer-rankings"
   };
 
   let chargingStationsPromise = null;
@@ -855,6 +856,64 @@ $(function () {
     );
   }
 
+  function parseRaceRoomMarkdown(markdown) {
+    const drivers = [];
+    const entryPattern = /\[(\d+)\s+!\[Image\s+\d+:\s*([^\]]+)\]\(([^)]+)\)\s+\*\*([^*]+)\*\*\s*(.*?)\s*([\d,]+)\s+([\d.]+)\s+([\d,]+)\]\((https?:\/\/[^)]+\/users\/[^)]+)\)/g;
+    let match;
+
+    while ((match = entryPattern.exec(markdown)) !== null && drivers.length < 10) {
+      const flagMatch = match[3].match(/flag-([a-z]{2})\.svg/i);
+      const profileUrl = new URL(match[9]);
+      const userName = decodeURIComponent(profileUrl.pathname.split("/").filter(Boolean).pop() || "");
+
+      drivers.push({
+        position: Number(match[1]),
+        userName: userName,
+        displayName: match[4].trim(),
+        team: match[5].trim(),
+        rating: Number(match[6].replaceAll(",", "")),
+        reputation: Number(match[7]),
+        racesCompleted: Number(match[8].replaceAll(",", "")),
+        countryCode: flagMatch ? flagMatch[1].toUpperCase() : "",
+        countryName: match[2].trim()
+      });
+    }
+
+    if (drivers.length < 10) {
+      return $.Deferred().reject({
+        status: 502,
+        responseText: "Die RaceRoom-Rangliste konnte nicht vollständig gelesen werden."
+      }).promise();
+    }
+
+    return {
+      results: drivers,
+      updatedAt: new Date().toISOString(),
+      source: "https://game.raceroomracing.com/multiplayer-rankings"
+    };
+  }
+
+  function requestRaceRoomLeaderboard() {
+    return $.ajax({
+      url: API.raceRoomLeaderboard,
+      dataType: "json",
+      cache: false
+    }).then(
+      function (payload) {
+        return payload;
+      },
+      function () {
+        // Ein normaler Static-Server kennt den lokalen Proxy nicht. In diesem
+        // Fall liest der Browser-Fallback dieselbe öffentliche RaceRoom-Seite.
+        return $.ajax({
+          url: API.raceRoomReader,
+          dataType: "text",
+          cache: false
+        }).then(parseRaceRoomMarkdown);
+      }
+    );
+  }
+
   function loadRaceRoomLeaderboard() {
     const $button = $("#btn-leaderboard");
     const $result = $("#leaderboard-result");
@@ -862,17 +921,9 @@ $(function () {
     beginRequest($button, "Rangliste wird geladen …");
     showLoading($result, "Die aktuelle RaceRoom-Multiplayer-Rangliste wird geladen …");
 
-    $.ajax({
-      url: API.raceRoomLeaderboard,
-      dataType: "json",
-      cache: false
-    })
+    requestRaceRoomLeaderboard()
       .done(renderRaceRoomLeaderboard)
       .fail(function (xhr) {
-        if (xhr && xhr.status === 404) {
-          showError($result, "Der Live-Proxy ist nicht aktiv. Bitte das Projekt mit ‚python server.py‘ starten.");
-          return;
-        }
         showError($result, requestErrorMessage(xhr));
       })
       .always(function () {
