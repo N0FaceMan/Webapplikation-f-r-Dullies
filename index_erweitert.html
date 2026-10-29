@@ -78,17 +78,17 @@
         <section class="col-12 col-lg-6 charging-column" aria-labelledby="charging-title">
           <div class="card feature-card h-100 shadow-sm">
             <div class="feature-header d-flex align-items-center justify-content-center">
-              <h2 class="feature-title" id="charging-title">Die 5 nächsten Tankstellen in Lenzburg</h2>
+              <h2 class="feature-title" id="charging-title">Die fünf nächsten Tankstellen in Lenzburg</h2>
             </div>
             <div class="card-body feature-body d-flex flex-column gap-3">
               <div id="charging-result" class="feature-result flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3" aria-live="polite">
                 <svg class="placeholder-icon" aria-hidden="true"><use href="#placeholder-bild"></use></svg>
-                <p class="placeholder-description">Hier erscheinen die fünf nächstgelegenen Ladestationen.</p>
+                <p class="placeholder-description">Hier erscheinen die fünf nächstgelegenen Tankstellen.</p>
               </div>
-              <button id="btn-charging" type="button" class="btn btn-dashboard w-100">Ladestationen in Lenzburg laden</button>
+              <button id="btn-charging" type="button" class="btn btn-dashboard w-100">Tankstellen finden</button>
               <div class="input-group">
-                <input id="charging-postcode" type="text" class="form-control" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="PLZ, z. B. 5600" aria-label="Schweizer Postleitzahl">
-                <button id="btn-charging-postcode" type="button" class="btn btn-outline-primary">Nach PLZ suchen</button>
+                <input id="charging-location" type="search" class="form-control" placeholder="PLZ oder Ortsname" aria-label="PLZ oder Ortsname für die Tankstellensuche">
+                <button id="btn-charging-location" type="button" class="btn btn-outline-primary">Suchen</button>
               </div>
             </div>
           </div>
@@ -97,14 +97,14 @@
         <section class="col-12 col-lg-6 map-column" aria-labelledby="map-title">
           <div class="card feature-card h-100 shadow-sm">
             <div class="feature-header d-flex align-items-center justify-content-center">
-              <h2 class="feature-title" id="map-title">Karte von Lenzburg</h2>
+              <h2 class="feature-title" id="map-title">Karte</h2>
             </div>
             <div class="card-body feature-body d-flex flex-column gap-3">
               <div id="map-result" class="feature-result flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3" aria-live="polite">
                 <svg class="placeholder-icon" aria-hidden="true"><use href="#placeholder-bild"></use></svg>
                 <p class="placeholder-description">Hier erscheint ein Kartenausschnitt von Lenzburg.</p>
               </div>
-              <button id="btn-map" type="button" class="btn btn-dashboard w-100">Karte von Lenzburg laden</button>
+              <button id="btn-map" type="button" class="btn btn-dashboard w-100">Karte laden</button>
               <div class="input-group">
                 <input id="map-place" type="search" class="form-control" placeholder="Ort, z. B. Aarau" aria-label="Ort für die Kartensuche">
                 <button id="btn-map-place" type="button" class="btn btn-outline-primary">Ort suchen</button>

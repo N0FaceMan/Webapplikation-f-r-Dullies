@@ -190,7 +190,7 @@ $(function () {
       });
   }
 
-  function geocodeWeatherLocation(searchText) {
+  function geocodeLocation(searchText) {
     const parameters = {
       searchText: searchText,
       type: "locations",
@@ -242,7 +242,7 @@ $(function () {
     beginRequest($button, "Ort wird gesucht …");
     showLoading($result, `Der Wetterstandort „${searchText}“ wird gesucht …`);
 
-    geocodeWeatherLocation(searchText)
+    geocodeLocation(searchText)
       .done(function (location) {
         requestWeather(location, $button);
       })
@@ -509,11 +509,12 @@ $(function () {
   function renderChargingStations(stations, originLabel) {
     const $result = $("#charging-result");
     currentStations = stations;
+    $("#charging-title").text(`Die fünf nächsten Tankstellen in ${originLabel}`);
 
     const $list = $("<div>", {
       class: "charging-list",
       role: "list",
-      "aria-label": `Nächste Ladestationen bei ${originLabel}`
+      "aria-label": `Nächste Tankstellen in ${originLabel}`
     });
 
     stations.forEach(function (station, index) {
@@ -551,7 +552,7 @@ $(function () {
     $result.empty().append(
       $("<p>", {
         class: "small fw-semibold text-center mb-1",
-        text: `Die 5 nächsten Standorte bei ${originLabel}`
+        text: `Die fünf nächsten Tankstellen in ${originLabel}`
       }),
       $list
     );
@@ -578,47 +579,33 @@ $(function () {
       });
   }
 
-  function geocodePostcode(postcode) {
-    return $.getJSON(API.geoSearch, {
-      searchText: postcode,
-      type: "locations",
-      origins: "zipcode",
-      limit: 1
-    }).then(function (data) {
-      if (!data.results || !data.results.length) {
-        return $.Deferred().reject({ status: 404 }).promise();
-      }
-
-      const attributes = data.results[0].attrs;
-      return {
-        lat: Number(attributes.lat),
-        lon: Number(attributes.lon),
-        label: stripHtml(attributes.label)
-      };
-    });
-  }
-
-  function searchChargingByPostcode() {
-    const postcode = $("#charging-postcode").val().trim();
-    const $button = $("#btn-charging-postcode");
+  function searchChargingByLocation() {
+    const searchText = $("#charging-location").val().trim();
+    const $button = $("#btn-charging-location");
     const $result = $("#charging-result");
 
-    if (!/^\d{4}$/.test(postcode)) {
+    if (!searchText) {
+      showError($result, "Bitte eine Schweizer PLZ oder einen Ortsnamen eingeben.");
+      $("#charging-location").trigger("focus");
+      return;
+    }
+
+    if (/^\d+$/.test(searchText) && !/^\d{4}$/.test(searchText)) {
       showError($result, "Bitte eine gültige vierstellige Schweizer PLZ eingeben.");
-      $("#charging-postcode").trigger("focus");
+      $("#charging-location").trigger("focus");
       return;
     }
 
     beginRequest($button, "Suche …");
-    showLoading($result, `Standort und Ladestationen für die PLZ ${postcode} werden gesucht …`);
+    showLoading($result, `Standort und Tankstellen für „${searchText}“ werden gesucht …`);
 
-    $.when(geocodePostcode(postcode), loadChargingData())
+    $.when(geocodeLocation(searchText), loadChargingData())
       .done(function (origin, stations) {
-        renderChargingStations(nearestStations(stations, origin), origin.label);
+        renderChargingStations(nearestStations(stations, origin), origin.name);
       })
       .fail(function (xhr) {
         if (xhr && xhr.status === 404) {
-          showError($result, `Zur PLZ ${postcode} wurde kein Schweizer Ort gefunden.`);
+          showError($result, `Zur Eingabe „${searchText}“ wurde kein Schweizer Ort gefunden.`);
           return;
         }
         showError($result, requestErrorMessage(xhr));
@@ -784,13 +771,13 @@ $(function () {
   $("#btn-weather").on("click", loadWeather);
   $("#btn-weather-search").on("click", searchWeather);
   $("#btn-charging").on("click", loadChargingForLenzburg);
-  $("#btn-charging-postcode").on("click", searchChargingByPostcode);
+  $("#btn-charging-location").on("click", searchChargingByLocation);
   $("#btn-map").on("click", loadMap);
   $("#btn-map-place").on("click", searchPlace);
 
-  $("#charging-postcode").on("keydown", function (event) {
+  $("#charging-location").on("keydown", function (event) {
     if (event.key === "Enter") {
-      searchChargingByPostcode();
+      searchChargingByLocation();
     }
   });
 
