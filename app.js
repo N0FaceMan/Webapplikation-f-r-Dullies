@@ -1,0 +1,702 @@
+/* global $, Highcharts, L */
+
+$(function () {
+  "use strict";
+
+  // Lenzburg wird für Wetter, Ladestationen und die Startposition der Karte
+  // gemeinsam verwendet, damit alle drei Funktionen auf denselben Ort zeigen.
+  const LENZBURG = {
+    name: "Lenzburg",
+    lat: 47.3885,
+    lon: 8.1750,
+    zoom: 14
+  };
+
+  const API = {
+    cat: "https://api.thecatapi.com/v1/images/search",
+    bitcoin: "https://api.coingecko.com/api/v3/simple/price",
+    weather: "https://api.open-meteo.com/v1/forecast",
+    charging: "https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/data/ch.bfe.ladestellen-elektromobilitaet.json",
+    geoSearch: "https://api3.geo.admin.ch/rest/services/api/SearchServer"
+  };
+
+  let chargingStationsPromise = null;
+  let currentStations = [];
+  let map = null;
+  let placeMarker = null;
+  let stationLayer = null;
+  let stationMarkers = new Map();
+
+  function showLoading($result, message) {
+    $result.empty().append(
+      $("<p>", {
+        class: "result-message result-loading mb-0",
+        text: message
+      })
+    );
+  }
+
+  function showError($result, message) {
+    $result.empty().append(
+      $("<p>", {
+        class: "result-message result-error mb-0",
+        role: "alert",
+        text: message
+      })
+    );
+  }
+
+  function beginRequest($button, loadingText) {
+    if (!$button.data("original-text")) {
+      $button.data("original-text", $button.text());
+    }
+
+    $button.prop("disabled", true).text(loadingText);
+  }
+
+  function endRequest($button) {
+    $button.prop("disabled", false).text($button.data("original-text"));
+  }
+
+  function requestErrorMessage(xhr) {
+    if (xhr && xhr.status === 429) {
+      return "Die API hat zu viele Anfragen erhalten. Bitte in einem Moment erneut versuchen.";
+    }
+
+    if (xhr && xhr.status) {
+      return `Die Daten konnten nicht geladen werden (HTTP ${xhr.status}).`;
+    }
+
+    return "Die Daten konnten nicht geladen werden. Bitte Internetverbindung und Browser-Konsole prüfen.";
+  }
+
+  function loadCat() {
+    const $button = $("#btn-cat");
+    const $result = $("#cat-result");
+
+    beginRequest($button, "Wird geladen …");
+    showLoading($result, "Ein Katzenbild wird gesucht …");
+
+    $.getJSON(API.cat)
+      .done(function (data) {
+        if (!Array.isArray(data) || !data[0] || !data[0].url) {
+          showError($result, "Die Katzen-API hat kein Bild zurückgegeben.");
+          return;
+        }
+
+        const $image = $("<img>", {
+          class: "cat-image",
+          src: data[0].url,
+          alt: "Zufällig geladenes Katzenbild"
+        });
+
+        $image.on("error", function () {
+          showError($result, "Das geladene Katzenbild konnte nicht angezeigt werden.");
+        });
+
+        $result.empty().append($image);
+      })
+      .fail(function (xhr) {
+        showError($result, requestErrorMessage(xhr));
+      })
+      .always(function () {
+        endRequest($button);
+      });
+  }
+
+  function loadBitcoinPrice() {
+    const $button = $("#btn-bitcoin");
+    const $result = $("#bitcoin-result");
+
+    beginRequest($button, "Wird geladen …");
+    showLoading($result, "Der aktuelle Bitcoinkurs wird geladen …");
+
+    $.getJSON(API.bitcoin, {
+      ids: "bitcoin",
+      vs_currencies: "usd,chf"
+    })
+      .done(function (data) {
+        if (!data.bitcoin || !Number.isFinite(data.bitcoin.usd) || !Number.isFinite(data.bitcoin.chf)) {
+          showError($result, "Die Bitcoin-API hat keine vollständigen Preise zurückgegeben.");
+          return;
+        }
+
+        const usd = new Intl.NumberFormat("de-CH", {
+          style: "currency",
+          currency: "USD",
+          maximumFractionDigits: 2
+        }).format(data.bitcoin.usd);
+
+        const chf = new Intl.NumberFormat("de-CH", {
+          style: "currency",
+          currency: "CHF",
+          maximumFractionDigits: 2
+        }).format(data.bitcoin.chf);
+
+        $result.empty().append(
+          $("<p>", { class: "small text-uppercase fw-semibold mb-0", text: "1 Bitcoin" }),
+          $("<p>", { class: "price-value", text: usd }),
+          $("<p>", { class: "price-value", text: chf })
+        );
+      })
+      .fail(function (xhr) {
+        showError($result, requestErrorMessage(xhr));
+      })
+      .always(function () {
+        endRequest($button);
+      });
+  }
+
+  function loadWeather() {
+    const $button = $("#btn-weather");
+    const $result = $("#weather-result");
+
+    beginRequest($button, "Wird geladen …");
+    showLoading($result, "Die Wetterprognose für Lenzburg wird geladen …");
+
+    $.getJSON(API.weather, {
+      latitude: LENZBURG.lat,
+      longitude: LENZBURG.lon,
+      daily: "temperature_2m_max,temperature_2m_min,precipitation_sum",
+      hourly: "temperature_2m,precipitation",
+      forecast_days: 5,
+      timezone: "Europe/Zurich"
+    })
+      .done(function (data) {
+        if (!data.daily || !data.hourly || !data.daily.time || !data.daily.time.length) {
+          showError($result, "Die Wetter-API hat keine vollständige Prognose zurückgegeben.");
+          return;
+        }
+
+        renderWeatherSummary($result, data);
+        renderWeatherChart(data);
+      })
+      .fail(function (xhr) {
+        showError($result, requestErrorMessage(xhr));
+      })
+      .always(function () {
+        endRequest($button);
+      });
+  }
+
+  function renderWeatherSummary($result, data) {
+    const date = new Intl.DateTimeFormat("de-CH", {
+      weekday: "long",
+      day: "2-digit",
+      month: "2-digit"
+    }).format(new Date(`${data.daily.time[0]}T12:00:00`));
+
+    const maxTemperature = data.daily.temperature_2m_max[0];
+    const minTemperature = data.daily.temperature_2m_min[0];
+    const precipitation = data.daily.precipitation_sum[0];
+
+    const $summary = $("<div>", { class: "weather-summary" }).append(
+      $("<p>", {
+        class: "fw-bold text-center mb-2",
+        text: `Lenzburg, CH – ${date}`
+      }),
+      $("<div>", { class: "row g-2" }).append(
+        $("<div>", { class: "col-4" }).append(
+          $("<div>", { class: "weather-value" }).append(
+            $("<small>", { class: "d-block", text: "Maximum" }),
+            $("<strong>", { text: `${maxTemperature} °C` })
+          )
+        ),
+        $("<div>", { class: "col-4" }).append(
+          $("<div>", { class: "weather-value" }).append(
+            $("<small>", { class: "d-block", text: "Minimum" }),
+            $("<strong>", { text: `${minTemperature} °C` })
+          )
+        ),
+        $("<div>", { class: "col-4" }).append(
+          $("<div>", { class: "weather-value" }).append(
+            $("<small>", { class: "d-block", text: "Niederschlag" }),
+            $("<strong>", { text: `${precipitation} mm` })
+          )
+        )
+      )
+    );
+
+    $result.empty().append($summary, $("<div>", { id: "weather-chart" }));
+  }
+
+  function renderWeatherChart(data) {
+    if (typeof Highcharts === "undefined") {
+      $("#weather-chart").replaceWith(
+        $("<p>", {
+          class: "result-message result-error",
+          text: "Highcharts konnte nicht geladen werden."
+        })
+      );
+      return;
+    }
+
+    const temperatures = data.hourly.time.map(function (time, index) {
+      return [new Date(time).getTime(), data.hourly.temperature_2m[index]];
+    });
+
+    const precipitation = data.hourly.time.map(function (time, index) {
+      return [new Date(time).getTime(), data.hourly.precipitation[index]];
+    });
+
+    Highcharts.chart("weather-chart", {
+      chart: {
+        backgroundColor: "transparent",
+        zooming: { type: "x" }
+      },
+      title: { text: "5-Tage-Prognose" },
+      subtitle: { text: "Stündliche Werte – Bereich zum Zoomen ziehen" },
+      xAxis: { type: "datetime" },
+      yAxis: [
+        {
+          title: { text: "Temperatur (°C)" },
+          labels: { format: "{value}°" }
+        },
+        {
+          title: { text: "Niederschlag (mm)" },
+          labels: { format: "{value} mm" },
+          opposite: true,
+          min: 0
+        }
+      ],
+      tooltip: {
+        shared: true,
+        xDateFormat: "%A, %d.%m. %H:%M"
+      },
+      series: [
+        {
+          type: "spline",
+          name: "Temperatur",
+          data: temperatures,
+          color: "#d94801",
+          tooltip: { valueSuffix: " °C" }
+        },
+        {
+          type: "column",
+          name: "Niederschlag",
+          data: precipitation,
+          yAxis: 1,
+          color: "#0670bd",
+          tooltip: { valueSuffix: " mm" }
+        }
+      ],
+      credits: { enabled: false },
+      accessibility: { enabled: true }
+    });
+  }
+
+  function parseChargingPayload(payload) {
+    let parsed = payload;
+
+    // Die Bundesdatei wird derzeit als JSON-String ausgeliefert. Die Schleife
+    // unterstützt sowohl diesen Zustand als auch ein später direktes JSON-Objekt.
+    while (typeof parsed === "string") {
+      parsed = JSON.parse(parsed);
+    }
+
+    const operatorGroups = parsed.EVSEData || parsed.evseData || [];
+    const records = operatorGroups.flatMap(function (group) {
+      return group.EVSEDataRecord || group.evseDataRecord || [];
+    });
+
+    return groupChargingPoints(records);
+  }
+
+  function groupChargingPoints(records) {
+    const grouped = new Map();
+
+    records.forEach(function (record) {
+      const coordinateText = record.GeoCoordinates && record.GeoCoordinates.Google;
+      if (typeof coordinateText !== "string") {
+        return;
+      }
+
+      const coordinates = coordinateText.trim().split(/\s+/).map(Number);
+      const lat = coordinates[0];
+      const lon = coordinates[1];
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        return;
+      }
+
+      const address = record.Address || {};
+      const key = `${lat.toFixed(5)}|${lon.toFixed(5)}`;
+      const names = Array.isArray(record.ChargingStationNames) ? record.ChargingStationNames : [];
+      const germanName = names.find(function (entry) {
+        return entry.lang === "de";
+      });
+      const name = (germanName || names[0] || {}).value || address.Street || "Ladestation";
+
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          key: key,
+          lat: lat,
+          lon: lon,
+          name: name,
+          street: address.Street || "Adresse nicht angegeben",
+          postcode: address.PostalCode || "",
+          city: address.City || "",
+          plugs: new Set(),
+          power: [],
+          chargingPoints: 0
+        });
+      }
+
+      const station = grouped.get(key);
+      station.chargingPoints += 1;
+
+      (record.Plugs || []).forEach(function (plug) {
+        station.plugs.add(plug);
+      });
+
+      (record.ChargingFacilities || []).forEach(function (facility) {
+        const power = Number.parseFloat(facility.power);
+        if (Number.isFinite(power)) {
+          station.power.push(power);
+        }
+      });
+    });
+
+    return Array.from(grouped.values()).map(function (station) {
+      station.plugs = Array.from(station.plugs);
+      station.maxPower = station.power.length ? Math.max.apply(null, station.power) : null;
+      delete station.power;
+      return station;
+    });
+  }
+
+  function loadChargingData() {
+    if (!chargingStationsPromise) {
+      chargingStationsPromise = $.ajax({
+        url: API.charging,
+        dataType: "json",
+        cache: true
+      }).then(parseChargingPayload);
+
+      chargingStationsPromise.fail(function () {
+        chargingStationsPromise = null;
+      });
+    }
+
+    return chargingStationsPromise;
+  }
+
+  function distanceInKilometres(lat1, lon1, lat2, lon2) {
+    const earthRadius = 6371;
+    const toRadians = function (degrees) {
+      return degrees * Math.PI / 180;
+    };
+    const latDifference = toRadians(lat2 - lat1);
+    const lonDifference = toRadians(lon2 - lon1);
+    const a = Math.sin(latDifference / 2) ** 2
+      + Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2))
+      * Math.sin(lonDifference / 2) ** 2;
+
+    return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function nearestStations(stations, origin) {
+    return stations
+      .map(function (station) {
+        return Object.assign({}, station, {
+          distance: distanceInKilometres(origin.lat, origin.lon, station.lat, station.lon)
+        });
+      })
+      .sort(function (a, b) {
+        return a.distance - b.distance;
+      })
+      .slice(0, 5);
+  }
+
+  function renderChargingStations(stations, originLabel) {
+    const $result = $("#charging-result");
+    currentStations = stations;
+
+    const $list = $("<div>", {
+      class: "charging-list",
+      role: "list",
+      "aria-label": `Nächste Ladestationen bei ${originLabel}`
+    });
+
+    stations.forEach(function (station, index) {
+      const details = [
+        `${station.street}, ${station.postcode} ${station.city}`.trim(),
+        `${station.distance.toFixed(2)} km entfernt`,
+        `${station.chargingPoints} Ladepunkt${station.chargingPoints === 1 ? "" : "e"}`,
+        station.maxPower ? `bis ${station.maxPower} kW` : null
+      ].filter(Boolean).join(" · ");
+
+      const $station = $("<button>", {
+        type: "button",
+        class: "charging-station",
+        role: "listitem",
+        "aria-label": `${station.name}, ${details}. Auf Karte zeigen.`
+      }).append(
+        $("<span>", {
+          class: "charging-station-name",
+          text: `${index + 1}. ${station.name}`
+        }),
+        $("<span>", {
+          class: "charging-station-details",
+          text: details
+        })
+      );
+
+      $station.data("station", station);
+      $list.append($station);
+    });
+
+    $list.on("click", ".charging-station", function () {
+      focusStation($(this).data("station"));
+    });
+
+    $result.empty().append(
+      $("<p>", {
+        class: "small fw-semibold text-center mb-1",
+        text: `Die 5 nächsten Standorte bei ${originLabel}`
+      }),
+      $list
+    );
+
+    updateStationMarkers();
+  }
+
+  function loadChargingForLenzburg() {
+    const $button = $("#btn-charging");
+    const $result = $("#charging-result");
+
+    beginRequest($button, "Datei wird geladen …");
+    showLoading($result, "Die schweizweite Ladestationsdatei wird geladen und ausgewertet …");
+
+    loadChargingData()
+      .done(function (stations) {
+        renderChargingStations(nearestStations(stations, LENZBURG), "Lenzburg");
+      })
+      .fail(function (xhr) {
+        showError($result, requestErrorMessage(xhr));
+      })
+      .always(function () {
+        endRequest($button);
+      });
+  }
+
+  function geocodePostcode(postcode) {
+    return $.getJSON(API.geoSearch, {
+      searchText: postcode,
+      type: "locations",
+      origins: "zipcode",
+      limit: 1
+    }).then(function (data) {
+      if (!data.results || !data.results.length) {
+        return $.Deferred().reject({ status: 404 }).promise();
+      }
+
+      const attributes = data.results[0].attrs;
+      return {
+        lat: Number(attributes.lat),
+        lon: Number(attributes.lon),
+        label: stripHtml(attributes.label)
+      };
+    });
+  }
+
+  function searchChargingByPostcode() {
+    const postcode = $("#charging-postcode").val().trim();
+    const $button = $("#btn-charging-postcode");
+    const $result = $("#charging-result");
+
+    if (!/^\d{4}$/.test(postcode)) {
+      showError($result, "Bitte eine gültige vierstellige Schweizer PLZ eingeben.");
+      $("#charging-postcode").trigger("focus");
+      return;
+    }
+
+    beginRequest($button, "Suche …");
+    showLoading($result, `Standort und Ladestationen für die PLZ ${postcode} werden gesucht …`);
+
+    $.when(geocodePostcode(postcode), loadChargingData())
+      .done(function (origin, stations) {
+        renderChargingStations(nearestStations(stations, origin), origin.label);
+      })
+      .fail(function (xhr) {
+        if (xhr && xhr.status === 404) {
+          showError($result, `Zur PLZ ${postcode} wurde kein Schweizer Ort gefunden.`);
+          return;
+        }
+        showError($result, requestErrorMessage(xhr));
+      })
+      .always(function () {
+        endRequest($button);
+      });
+  }
+
+  function ensureMap() {
+    if (map) {
+      return true;
+    }
+
+    if (typeof L === "undefined") {
+      showError($("#map-result"), "Leaflet konnte nicht geladen werden.");
+      return false;
+    }
+
+    $("#map-result").empty().append($("<div>", {
+      id: "map",
+      role: "application",
+      "aria-label": "Interaktive Karte"
+    }));
+
+    map = L.map("map").setView([LENZBURG.lat, LENZBURG.lon], LENZBURG.zoom);
+
+    L.tileLayer(
+      "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg",
+      {
+        maxZoom: 18,
+        attribution: "&copy; swisstopo"
+      }
+    ).addTo(map);
+
+    stationLayer = L.layerGroup().addTo(map);
+    placeMarker = L.marker([LENZBURG.lat, LENZBURG.lon])
+      .addTo(map)
+      .bindPopup("Lenzburg, Schweiz");
+
+    updateStationMarkers();
+    window.setTimeout(function () {
+      map.invalidateSize();
+    }, 0);
+
+    return true;
+  }
+
+  function loadMap() {
+    if (!ensureMap()) {
+      return;
+    }
+
+    map.setView([LENZBURG.lat, LENZBURG.lon], LENZBURG.zoom);
+    placeMarker.setLatLng([LENZBURG.lat, LENZBURG.lon]).bindPopup("Lenzburg, Schweiz").openPopup();
+  }
+
+  function stripHtml(value) {
+    return $("<div>").html(value || "").text();
+  }
+
+  function searchPlace() {
+    const searchText = $("#map-place").val().trim();
+    const $button = $("#btn-map-place");
+
+    if (!searchText) {
+      showError($("#map-result"), "Bitte zuerst einen Ortsnamen eingeben.");
+      $("#map-place").trigger("focus");
+      return;
+    }
+
+    if (!ensureMap()) {
+      return;
+    }
+
+    beginRequest($button, "Suche …");
+
+    $.getJSON(API.geoSearch, {
+      searchText: searchText,
+      type: "locations",
+      limit: 1
+    })
+      .done(function (data) {
+        if (!data.results || !data.results.length) {
+          window.alert(`Der Ort „${searchText}“ wurde nicht gefunden.`);
+          return;
+        }
+
+        const attributes = data.results[0].attrs;
+        const lat = Number(attributes.lat);
+        const lon = Number(attributes.lon);
+        const label = stripHtml(attributes.label) || searchText;
+
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+          window.alert("Für dieses Suchresultat sind keine Koordinaten verfügbar.");
+          return;
+        }
+
+        map.setView([lat, lon], 14);
+        placeMarker.setLatLng([lat, lon]).bindPopup(label).openPopup();
+      })
+      .fail(function (xhr) {
+        window.alert(requestErrorMessage(xhr));
+      })
+      .always(function () {
+        endRequest($button);
+      });
+  }
+
+  function popupContentForStation(station) {
+    const container = document.createElement("div");
+    const title = document.createElement("strong");
+    const address = document.createElement("div");
+    const distance = document.createElement("div");
+
+    title.textContent = station.name;
+    address.textContent = `${station.street}, ${station.postcode} ${station.city}`.trim();
+    distance.textContent = Number.isFinite(station.distance)
+      ? `${station.distance.toFixed(2)} km vom Suchpunkt entfernt`
+      : "Ladestation";
+
+    container.append(title, address, distance);
+    return container;
+  }
+
+  function updateStationMarkers() {
+    if (!map || !stationLayer) {
+      return;
+    }
+
+    stationLayer.clearLayers();
+    stationMarkers = new Map();
+
+    currentStations.forEach(function (station) {
+      const marker = L.marker([station.lat, station.lon])
+        .bindPopup(popupContentForStation(station))
+        .addTo(stationLayer);
+      stationMarkers.set(station.key, marker);
+    });
+  }
+
+  function focusStation(station) {
+    if (!ensureMap()) {
+      return;
+    }
+
+    updateStationMarkers();
+    map.setView([station.lat, station.lon], 17);
+
+    const marker = stationMarkers.get(station.key);
+    if (marker) {
+      marker.openPopup();
+    }
+
+    document.querySelector("#map-result").scrollIntoView({
+      behavior: "smooth",
+      block: "center"
+    });
+  }
+
+  $("#btn-cat").on("click", loadCat);
+  $("#btn-bitcoin").on("click", loadBitcoinPrice);
+  $("#btn-weather").on("click", loadWeather);
+  $("#btn-charging").on("click", loadChargingForLenzburg);
+  $("#btn-charging-postcode").on("click", searchChargingByPostcode);
+  $("#btn-map").on("click", loadMap);
+  $("#btn-map-place").on("click", searchPlace);
+
+  $("#charging-postcode").on("keydown", function (event) {
+    if (event.key === "Enter") {
+      searchChargingByPostcode();
+    }
+  });
+
+  $("#map-place").on("keydown", function (event) {
+    if (event.key === "Enter") {
+      searchPlace();
+    }
+  });
+});

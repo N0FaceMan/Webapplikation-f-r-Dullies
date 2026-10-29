@@ -1,0 +1,182 @@
+:root {
+  --dashboard-bg: #080d13;
+  --dashboard-blue: #0670bd;
+  --dashboard-blue-hover: #055b99;
+  --dashboard-placeholder: #e7e7e7;
+  --dashboard-placeholder-text: #495057;
+  --bs-border-radius: 0.75rem;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--dashboard-bg);
+}
+
+.feature-card {
+  overflow: hidden;
+  background-color: var(--dashboard-placeholder);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.feature-header {
+  min-height: 9rem;
+  padding: 1rem;
+  background-color: var(--dashboard-blue);
+  color: var(--bs-white);
+}
+
+.feature-title {
+  margin-bottom: 0;
+  font-size: clamp(1.15rem, 1.5vw, 1.8rem);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.feature-body {
+  min-height: 24rem;
+  padding: 1.25rem;
+  background-color: var(--dashboard-placeholder);
+}
+
+.feature-result {
+  min-height: 15rem;
+  color: var(--dashboard-placeholder-text);
+}
+
+.placeholder-icon {
+  width: 6rem;
+  height: 6rem;
+  color: var(--bs-gray-900);
+}
+
+.placeholder-description {
+  max-width: 17rem;
+  margin-bottom: 0;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.btn-dashboard {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--dashboard-blue);
+  --bs-btn-border-color: var(--dashboard-blue);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--dashboard-blue-hover);
+  --bs-btn-hover-border-color: var(--dashboard-blue-hover);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--dashboard-blue-hover);
+  --bs-btn-active-border-color: var(--dashboard-blue-hover);
+  --bs-btn-focus-shadow-rgb: 6, 112, 189;
+  --bs-btn-font-weight: 600;
+}
+
+.result-message {
+  width: 100%;
+  padding: 1rem;
+  border-radius: 0.6rem;
+  text-align: center;
+}
+
+.result-loading {
+  color: #084298;
+  background-color: #cfe2ff;
+}
+
+.result-error {
+  color: #842029;
+  background-color: #f8d7da;
+}
+
+.cat-image {
+  display: block;
+  width: 100%;
+  max-height: 19rem;
+  object-fit: contain;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+.price-value {
+  margin: 0;
+  color: #0b3d60;
+  font-size: clamp(1.5rem, 2.5vw, 2.25rem);
+  font-weight: 750;
+  text-align: center;
+}
+
+.weather-summary {
+  width: 100%;
+}
+
+.weather-value {
+  padding: 0.55rem;
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.75);
+  text-align: center;
+}
+
+#weather-chart {
+  width: 100%;
+  min-height: 15rem;
+}
+
+.charging-list {
+  width: 100%;
+  max-height: 25rem;
+  overflow-y: auto;
+}
+
+.charging-station {
+  width: 100%;
+  padding: 0.75rem;
+  border: 0;
+  border-bottom: 1px solid #c5c5c5;
+  background: rgba(255, 255, 255, 0.7);
+  color: #212529;
+  text-align: left;
+}
+
+.charging-station:first-child {
+  border-radius: 0.55rem 0.55rem 0 0;
+}
+
+.charging-station:last-child {
+  border-bottom: 0;
+  border-radius: 0 0 0.55rem 0.55rem;
+}
+
+.charging-station:hover,
+.charging-station:focus-visible {
+  background: #fff;
+  outline: 2px solid var(--dashboard-blue);
+  outline-offset: -2px;
+}
+
+.charging-station-name {
+  display: block;
+  font-weight: 700;
+}
+
+.charging-station-details {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+}
+
+.map-column .feature-result {
+  flex: 0 0 22rem !important;
+  min-height: 22rem;
+}
+
+#map {
+  width: 100%;
+  height: 22rem;
+  min-height: 22rem;
+  border-radius: 0.65rem;
+}
+
+.leaflet-popup-content {
+  line-height: 1.4;
+}

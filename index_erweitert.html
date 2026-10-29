@@ -3,93 +3,15 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Dashboard mit fünf vorbereiteten Funktionen für Lenzburg.">
+    <meta name="description" content="Interaktives Informations-Dashboard für Lenzburg.">
     <title>Dashboard Lenzburg</title>
 
-    <!-- Bootstrap 5.3 über CDN (bereits in deiner Vorlage vorhanden) -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-
-    <style>
-      /* Zentrale Farb- und Designvariablen: hier kannst du das Layout anpassen. */
-      :root {
-        --dashboard-bg: #080d13;
-        --dashboard-blue: #0670bd;
-        --dashboard-blue-hover: #055b99;
-        --dashboard-placeholder: #e7e7e7;
-        --dashboard-placeholder-text: #495057;
-        --bs-border-radius: 0.75rem;
-      }
-
-      body {
-        min-height: 100vh;
-        background-color: var(--dashboard-bg);
-      }
-
-      .feature-card {
-        overflow: hidden;
-        background-color: var(--dashboard-placeholder);
-        border: 1px solid rgba(255, 255, 255, 0.25);
-      }
-
-      .feature-header {
-        min-height: 9rem;
-        padding: 1rem;
-        background-color: var(--dashboard-blue);
-        color: var(--bs-white);
-      }
-
-      .feature-title {
-        margin-bottom: 0;
-        font-size: clamp(1.15rem, 1.5vw, 1.8rem);
-        font-weight: 700;
-        line-height: 1.3;
-        text-align: center;
-        overflow-wrap: anywhere;
-      }
-
-      .feature-body {
-        min-height: 20rem;
-        padding: 1.25rem;
-        background-color: var(--dashboard-placeholder);
-      }
-
-      .feature-result {
-        min-height: 13rem;
-        color: var(--dashboard-placeholder-text);
-      }
-
-      .placeholder-icon {
-        width: 6rem;
-        height: 6rem;
-        color: var(--bs-gray-900);
-      }
-
-      .placeholder-description {
-        max-width: 17rem;
-        margin-bottom: 0;
-        font-size: 0.9rem;
-        text-align: center;
-      }
-
-      /* Bootstrap-Button per CSS-Variablen individualisieren. */
-      .btn-dashboard {
-        --bs-btn-color: #fff;
-        --bs-btn-bg: var(--dashboard-blue);
-        --bs-btn-border-color: var(--dashboard-blue);
-        --bs-btn-hover-color: #fff;
-        --bs-btn-hover-bg: var(--dashboard-blue-hover);
-        --bs-btn-hover-border-color: var(--dashboard-blue-hover);
-        --bs-btn-active-color: #fff;
-        --bs-btn-active-bg: var(--dashboard-blue-hover);
-        --bs-btn-active-border-color: var(--dashboard-blue-hover);
-        --bs-btn-focus-shadow-rgb: 6, 112, 189;
-        --bs-btn-font-weight: 600;
-      }
-    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="styles.css">
   </head>
 
   <body>
-    <!-- Gemeinsames Symbol für die grafischen Platzhalter (wie im Wireframe). -->
     <svg xmlns="http://www.w3.org/2000/svg" class="visually-hidden" aria-hidden="true" focusable="false">
       <symbol id="placeholder-bild" viewBox="0 0 120 100">
         <rect x="5" y="8" width="110" height="84" fill="none" stroke="currentColor" stroke-width="3" />
@@ -103,18 +25,13 @@
     <main class="container-fluid px-3 px-lg-4 py-4" id="dashboard" data-ort="Lenzburg, Schweiz">
       <h1 class="visually-hidden">Informations-Dashboard für Lenzburg</h1>
 
-      <!-- Responsive: 1 Spalte auf Smartphones, 2 auf Tablets,
-           3 auf kleineren Desktops und 5 auf grossen Bildschirmen. -->
-      <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-5 g-3">
-
-        <!-- 1. Zufälliges Katzenbild -->
-        <section class="col" aria-labelledby="cat-title">
+      <div class="row g-3">
+        <section class="col-12 col-sm-6 col-lg-4 col-xl-3" aria-labelledby="cat-title">
           <div class="card feature-card h-100 shadow-sm">
             <div class="feature-header d-flex align-items-center justify-content-center">
               <h2 class="feature-title" id="cat-title">Zufälliges Katzenbild</h2>
             </div>
             <div class="card-body feature-body d-flex flex-column gap-3">
-              <!-- TODO: Hier später das geladene Katzenbild einfügen. -->
               <div id="cat-result" class="feature-result flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3" aria-live="polite">
                 <svg class="placeholder-icon" aria-hidden="true"><use href="#placeholder-bild"></use></svg>
                 <p class="placeholder-description">Hier erscheint ein zufälliges Katzenbild.</p>
@@ -124,14 +41,12 @@
           </div>
         </section>
 
-        <!-- 2. Bitcoin-Kurs -->
-        <section class="col" aria-labelledby="bitcoin-title">
+        <section class="col-12 col-sm-6 col-lg-4 col-xl-3" aria-labelledby="bitcoin-title">
           <div class="card feature-card h-100 shadow-sm">
             <div class="feature-header d-flex align-items-center justify-content-center">
               <h2 class="feature-title" id="bitcoin-title">Bitcoinkurs in USD und CHF</h2>
             </div>
             <div class="card-body feature-body d-flex flex-column gap-3">
-              <!-- TODO: Hier später die Bitcoin-Preise in USD und CHF anzeigen. -->
               <div id="bitcoin-result" class="feature-result flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3" aria-live="polite">
                 <svg class="placeholder-icon" aria-hidden="true"><use href="#placeholder-bild"></use></svg>
                 <p class="placeholder-description">Hier erscheinen die aktuellen Preise in USD und CHF.</p>
@@ -141,63 +56,70 @@
           </div>
         </section>
 
-        <!-- 3. Wetter in Lenzburg -->
-        <section class="col" aria-labelledby="weather-title">
+        <section class="col-12 col-lg-4 col-xl-6 weather-column" aria-labelledby="weather-title">
           <div class="card feature-card h-100 shadow-sm">
             <div class="feature-header d-flex align-items-center justify-content-center">
               <h2 class="feature-title" id="weather-title">Wetter in Lenzburg</h2>
             </div>
             <div class="card-body feature-body d-flex flex-column gap-3">
-              <!-- TODO: Hier später Wetterdaten für feste Koordinaten anzeigen. -->
               <div id="weather-result" class="feature-result flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3" aria-live="polite">
                 <svg class="placeholder-icon" aria-hidden="true"><use href="#placeholder-bild"></use></svg>
-                <p class="placeholder-description">Hier erscheint das aktuelle Wetter in Lenzburg.</p>
+                <p class="placeholder-description">Hier erscheinen das aktuelle Wetter und die Prognose für Lenzburg.</p>
               </div>
               <button id="btn-weather" type="button" class="btn btn-dashboard w-100">Wetter laden</button>
             </div>
           </div>
         </section>
 
-        <!-- 4. Fünf nächste Strom-Tankstellen -->
-        <section class="col" aria-labelledby="charging-title">
+        <section class="col-12 col-lg-6 charging-column" aria-labelledby="charging-title">
           <div class="card feature-card h-100 shadow-sm">
             <div class="feature-header d-flex align-items-center justify-content-center">
               <h2 class="feature-title" id="charging-title">Die 5 nächsten Strom-Tankstellen in Lenzburg</h2>
             </div>
             <div class="card-body feature-body d-flex flex-column gap-3">
-              <!-- TODO: Hier später die Liste der fünf nächsten Ladestationen einfügen. -->
               <div id="charging-result" class="feature-result flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3" aria-live="polite">
                 <svg class="placeholder-icon" aria-hidden="true"><use href="#placeholder-bild"></use></svg>
                 <p class="placeholder-description">Hier erscheinen die fünf nächstgelegenen Ladestationen.</p>
               </div>
-              <button id="btn-charging" type="button" class="btn btn-dashboard w-100">Ladestationen laden</button>
+              <button id="btn-charging" type="button" class="btn btn-dashboard w-100">Ladestationen in Lenzburg laden</button>
+              <div class="input-group">
+                <input id="charging-postcode" type="text" class="form-control" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="PLZ, z. B. 5600" aria-label="Schweizer Postleitzahl">
+                <button id="btn-charging-postcode" type="button" class="btn btn-outline-primary">Nach PLZ suchen</button>
+              </div>
             </div>
           </div>
         </section>
 
-        <!-- 5. Kartenausschnitt -->
-        <section class="col" aria-labelledby="map-title">
+        <section class="col-12 col-lg-6 map-column" aria-labelledby="map-title">
           <div class="card feature-card h-100 shadow-sm">
             <div class="feature-header d-flex align-items-center justify-content-center">
-              <h2 class="feature-title" id="map-title">Karte in Lenzburg</h2>
+              <h2 class="feature-title" id="map-title">Karte von Lenzburg</h2>
             </div>
             <div class="card-body feature-body d-flex flex-column gap-3">
-              <!-- TODO: Hier später eine auf Lenzburg zentrierte Karte einbetten. -->
               <div id="map-result" class="feature-result flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3" aria-live="polite">
                 <svg class="placeholder-icon" aria-hidden="true"><use href="#placeholder-bild"></use></svg>
                 <p class="placeholder-description">Hier erscheint ein Kartenausschnitt von Lenzburg.</p>
               </div>
-              <button id="btn-map" type="button" class="btn btn-dashboard w-100">Karte laden</button>
+              <button id="btn-map" type="button" class="btn btn-dashboard w-100">Karte von Lenzburg laden</button>
+              <div class="input-group">
+                <input id="map-place" type="search" class="form-control" placeholder="Ort, z. B. Aarau" aria-label="Ort für die Kartensuche">
+                <button id="btn-map-place" type="button" class="btn btn-outline-primary">Ort suchen</button>
+              </div>
             </div>
           </div>
         </section>
       </div>
 
       <p class="small text-white-50 text-center mt-4 mb-0">
-        Hinweis: Die Buttons und Anzeigebereiche sind vorbereitet. Die API-Funktionen werden später ergänzt.
+        Live-Daten aus offenen APIs. Standortbezug: Lenzburg, Schweiz.
       </p>
     </main>
 
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    <script src="https://code.highcharts.com/highcharts.js"></script>
+    <script src="https://code.highcharts.com/modules/accessibility.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
   </body>
 </html>
