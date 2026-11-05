@@ -340,6 +340,10 @@ $(function () {
       return [new Date(time).getTime(), data.hourly.precipitation[index]];
     });
 
+    const rootStyles = window.getComputedStyle(document.documentElement);
+    const temperatureColor = rootStyles.getPropertyValue("--chart-temperature").trim() || "#d94801";
+    const precipitationColor = rootStyles.getPropertyValue("--chart-precipitation").trim() || "#0670bd";
+
     window.Highcharts.chart("weather-chart", {
       chart: {
         backgroundColor: "transparent",
@@ -369,7 +373,7 @@ $(function () {
           type: "spline",
           name: "Temperatur",
           data: temperatures,
-          color: "#d94801",
+          color: temperatureColor,
           zIndex: 2,
           tooltip: { valueSuffix: " °C" }
         },
@@ -378,7 +382,7 @@ $(function () {
           name: "Niederschlag",
           data: precipitation,
           yAxis: 1,
-          color: "#0670bd",
+          color: precipitationColor,
           zIndex: 1,
           tooltip: { valueSuffix: " mm" }
         }
