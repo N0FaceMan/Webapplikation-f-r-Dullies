@@ -205,6 +205,14 @@ def _fetch_leaderboard() -> dict[str, object]:
 
 
 class DashboardHandler(SimpleHTTPRequestHandler):
+    def end_headers(self) -> None:
+        # Entwicklungsdateien nie im Browser-Cache festhalten. Dadurch werden
+        # Änderungen an CSS und JavaScript nach einem normalen Reload sichtbar.
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Expires", "0")
+        super().end_headers()
+
     def do_GET(self) -> None:
         if self.path.split("?", 1)[0] == "/api/raceroom-leaderboard":
             self._serve_leaderboard()
@@ -225,7 +233,6 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
