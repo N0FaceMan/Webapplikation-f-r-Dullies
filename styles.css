@@ -1,10 +1,10 @@
 :root {
   --dashboard-bg: #080d13;
-  --dashboard-blue: #0670bd;
-  --dashboard-blue-hover: #055b99;
+  --dashboard-blue: #09314e;
+  --dashboard-blue-hover: #1585d4;
   --dashboard-placeholder: #e7e7e7;
   --dashboard-placeholder-text: #495057;
-  --bs-border-radius: 0.75rem;
+  --bs-border-radius: 0.25rem;
 }
 
 body {
@@ -15,7 +15,7 @@ body {
 .feature-card {
   overflow: hidden;
   background-color: var(--dashboard-placeholder);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 0px solid rgba(255, 255, 255, 0.25);
 }
 
 .feature-header {

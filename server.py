@@ -21,7 +21,7 @@ RACEROOM_ORIGIN = "https://game.raceroomracing.com"
 RANKINGS_PAGE = f"{RACEROOM_ORIGIN}/multiplayer-rankings"
 CACHE_SECONDS = 60
 
-_client_config: dict[str, str] | None = None
+_client_config: dict[str, str | int] | None = None
 _leaderboard_cache: tuple[float, dict[str, object]] | None = None
 
 
@@ -32,7 +32,7 @@ def _request_bytes(url: str, *, data: bytes | None = None, headers: dict[str, st
         return response.read(), dict(response.headers.items())
 
 
-def _discover_client_config() -> dict[str, str]:
+def _discover_client_config() -> dict[str, str | int]:
     global _client_config
     if _client_config:
         return _client_config
@@ -49,14 +49,33 @@ def _discover_client_config() -> dict[str, str]:
     bundle, _ = _request_bytes(script_url)
     bundle_text = bundle.decode("utf-8")
 
-    endpoint_match = re.search(r"Og=e=>cg\(`(/iapi/[a-f0-9]+)`", bundle_text)
+    rankings_page_match = re.search(r"\{RankingsPage:", bundle_text)
+    rankings_position = rankings_page_match.start() if rankings_page_match else -1
+    rankings_section = bundle_text[rankings_position:rankings_position + 2500]
+    world_function_match = re.search(
+        r":await ([A-Za-z_$][\w$]*)\(t\)",
+        rankings_section,
+    )
+    endpoint_match = None
+    if world_function_match:
+        world_function = re.escape(world_function_match.group(1))
+        endpoint_match = re.search(
+            rf"\b{world_function}=e=>[A-Za-z_$][\w$]*\(`(/iapi/[a-f0-9]+)`",
+            bundle_text,
+        )
     version_match = re.search(r"xr:`([a-f0-9]+)`", bundle_text)
-    if not endpoint_match or not version_match:
+    mask_match = re.search(
+        r"n\[e\]\^=(\d+)\+e\*(\d+)&255",
+        bundle_text,
+    )
+    if not endpoint_match or not version_match or not mask_match:
         raise RuntimeError("RaceRoom-Live-Konfiguration konnte nicht gelesen werden.")
 
     _client_config = {
         "endpoint": RACEROOM_ORIGIN + endpoint_match.group(1),
         "version": version_match.group(1),
+        "maskBase": int(mask_match.group(1)),
+        "maskStep": int(mask_match.group(2)),
     }
     return _client_config
 
@@ -139,10 +158,10 @@ def _decode_driver(data: bytes) -> dict[str, object]:
     return driver
 
 
-def _decode_leaderboard(payload: bytes) -> dict[str, object]:
+def _decode_leaderboard(payload: bytes, mask_base: int, mask_step: int) -> dict[str, object]:
     decoded = bytearray(payload)
     for index in range(min(128, len(decoded))):
-        decoded[index] ^= (51 + index * 5) & 0xFF
+        decoded[index] ^= (mask_base + index * mask_step) & 0xFF
 
     results: list[dict[str, object]] = []
     metadata: dict[str, object] = {}
@@ -175,7 +194,11 @@ def _fetch_leaderboard() -> dict[str, object]:
         headers["xr"] = config["version"]
         payload, _ = _request_bytes(config["endpoint"], data=body, headers=headers)
 
-    leaderboard = _decode_leaderboard(payload)
+    leaderboard = _decode_leaderboard(
+        payload,
+        int(config["maskBase"]),
+        int(config["maskStep"]),
+    )
     leaderboard["updatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     leaderboard["source"] = RANKINGS_PAGE
     return leaderboard

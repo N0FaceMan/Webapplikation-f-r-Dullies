@@ -370,6 +370,7 @@ $(function () {
           name: "Temperatur",
           data: temperatures,
           color: "#d94801",
+          zIndex: 2,
           tooltip: { valueSuffix: " °C" }
         },
         {
@@ -378,6 +379,7 @@ $(function () {
           data: precipitation,
           yAxis: 1,
           color: "#0670bd",
+          zIndex: 1,
           tooltip: { valueSuffix: " mm" }
         }
       ],
