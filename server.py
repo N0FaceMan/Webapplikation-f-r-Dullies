@@ -1,4 +1,4 @@
-"""Lokaler Entwicklungsserver mit Live-Proxy für die RaceRoom-Rangliste.
+"""Lokaler Entwicklungsserver mit API-Proxys für das Dashboard.
 
 Start: python server.py
 Aufruf: http://127.0.0.1:8000/index_erweitert.html
@@ -6,12 +6,15 @@ Aufruf: http://127.0.0.1:8000/index_erweitert.html
 
 from __future__ import annotations
 
+import base64
 import json
+import os
 import re
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlencode, urlparse
 from urllib.request import Request, urlopen
 
 
@@ -20,9 +23,17 @@ PORT = 8000
 RACEROOM_ORIGIN = "https://game.raceroomracing.com"
 RANKINGS_PAGE = f"{RACEROOM_ORIGIN}/multiplayer-rankings"
 CACHE_SECONDS = 60
+REDDIT_TOKEN_URL = "https://www.reddit.com/api/v1/access_token"
+REDDIT_SEARCH_URL = "https://oauth.reddit.com/search"
+REDDIT_MAX_RESULTS = 100
 
 _client_config: dict[str, str | int] | None = None
 _leaderboard_cache: tuple[float, dict[str, object]] | None = None
+_reddit_token_cache: tuple[float, str] | None = None
+
+
+class ConfigurationError(RuntimeError):
+    """Eine lokale Konfiguration fehlt oder ist unvollständig."""
 
 
 def _request_bytes(url: str, *, data: bytes | None = None, headers: dict[str, str] | None = None) -> tuple[bytes, dict[str, str]]:
@@ -30,6 +41,124 @@ def _request_bytes(url: str, *, data: bytes | None = None, headers: dict[str, st
     request = Request(url, data=data, headers=request_headers, method="POST" if data is not None else "GET")
     with urlopen(request, timeout=20) as response:
         return response.read(), dict(response.headers.items())
+
+
+def _load_local_environment() -> None:
+    """Lädt einfache KEY=VALUE-Einträge aus .env, ohne vorhandene Variablen zu überschreiben."""
+    env_path = Path(__file__).resolve().with_name(".env")
+    if not env_path.exists():
+        return
+
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
+
+
+def _reddit_credentials() -> tuple[str, str, str]:
+    _load_local_environment()
+    client_id = os.environ.get("REDDIT_CLIENT_ID", "").strip()
+    client_secret = os.environ.get("REDDIT_CLIENT_SECRET", "").strip()
+    user_agent = os.environ.get("REDDIT_USER_AGENT", "").strip()
+
+    if not client_id or not client_secret or not user_agent:
+        raise ConfigurationError(
+            "Der Reddit-App-Zugang ist noch nicht eingerichtet. "
+            "Bitte .env.example als .env kopieren und die drei REDDIT_-Werte ergänzen."
+        )
+    return client_id, client_secret, user_agent
+
+
+def _reddit_access_token() -> tuple[str, str]:
+    global _reddit_token_cache
+    now = time.time()
+    client_id, client_secret, user_agent = _reddit_credentials()
+
+    if _reddit_token_cache and _reddit_token_cache[0] > now + 30:
+        return _reddit_token_cache[1], user_agent
+
+    encoded_credentials = base64.b64encode(
+        f"{client_id}:{client_secret}".encode("utf-8")
+    ).decode("ascii")
+    payload, _ = _request_bytes(
+        REDDIT_TOKEN_URL,
+        data=urlencode({"grant_type": "client_credentials"}).encode("utf-8"),
+        headers={
+            "Authorization": f"Basic {encoded_credentials}",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": user_agent,
+        },
+    )
+    token_data = json.loads(payload.decode("utf-8"))
+    access_token = str(token_data.get("access_token", "")).strip()
+    if not access_token:
+        raise RuntimeError("Reddit hat kein gültiges App-Token zurückgegeben.")
+
+    try:
+        lifetime = max(60, int(token_data.get("expires_in", 3600)))
+    except (TypeError, ValueError):
+        lifetime = 3600
+    _reddit_token_cache = (now + lifetime, access_token)
+    return access_token, user_agent
+
+
+def _reddit_post(post: dict[str, object]) -> dict[str, object]:
+    permalink = str(post.get("permalink") or "")
+    reddit_url = f"https://www.reddit.com{permalink}" if permalink.startswith("/") else permalink
+    excerpt = re.sub(r"\s+", " ", str(post.get("selftext") or "")).strip()
+    if len(excerpt) > 360:
+        excerpt = excerpt[:357].rstrip() + "…"
+
+    return {
+        "id": str(post.get("id") or ""),
+        "title": str(post.get("title") or "Ohne Titel"),
+        "subreddit": str(post.get("subreddit_name_prefixed") or post.get("subreddit") or "Reddit"),
+        "author": str(post.get("author") or "[gelöscht]"),
+        "score": int(post.get("score") or 0),
+        "comments": int(post.get("num_comments") or 0),
+        "createdUtc": float(post.get("created_utc") or 0),
+        "permalink": reddit_url,
+        "externalUrl": str(post.get("url_overridden_by_dest") or reddit_url),
+        "excerpt": excerpt,
+    }
+
+
+def _fetch_reddit_posts(query: str) -> dict[str, object]:
+    access_token, user_agent = _reddit_access_token()
+    parameters = urlencode({
+        "q": query,
+        "sort": "relevance",
+        "t": "all",
+        "limit": REDDIT_MAX_RESULTS,
+        "type": "link",
+        "raw_json": 1,
+    })
+    payload, _ = _request_bytes(
+        f"{REDDIT_SEARCH_URL}?{parameters}",
+        headers={
+            "Authorization": f"bearer {access_token}",
+            "User-Agent": user_agent,
+        },
+    )
+    response = json.loads(payload.decode("utf-8"))
+    children = response.get("data", {}).get("children", [])
+    results = [
+        _reddit_post(entry.get("data", {}))
+        for entry in children
+        if isinstance(entry, dict) and isinstance(entry.get("data"), dict)
+    ]
+    return {
+        "query": query,
+        "count": len(results),
+        "results": results,
+        "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "source": "https://www.reddit.com/search/",
+    }
 
 
 def _discover_client_config() -> dict[str, str | int]:
@@ -214,8 +343,13 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self) -> None:
-        if self.path.split("?", 1)[0] == "/api/raceroom-leaderboard":
+        parsed_url = urlparse(self.path)
+        if parsed_url.path == "/api/raceroom-leaderboard":
             self._serve_leaderboard()
+            return
+        if parsed_url.path == "/api/reddit-search":
+            query = parse_qs(parsed_url.query).get("q", [""])[0].strip()
+            self._serve_reddit_search(query)
             return
         super().do_GET()
 
@@ -229,7 +363,30 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         except (HTTPError, URLError, RuntimeError, ValueError) as error:
             self._send_json(502, {"error": str(error)})
 
-    def _send_json(self, status: int, payload: dict[str, object]) -> None:
+    def _serve_reddit_search(self, query: str) -> None:
+        if len(query) < 2:
+            self._send_json(400, {"error": "Bitte mindestens einen Suchbegriff eingeben."})
+            return
+        if len(query) > 240:
+            self._send_json(400, {"error": "Die Reddit-Suchanfrage ist zu lang."})
+            return
+
+        try:
+            self._send_json(200, _fetch_reddit_posts(query))
+        except ConfigurationError as error:
+            self._send_json(503, {"error": str(error), "configurationRequired": True})
+        except HTTPError as error:
+            status = 401 if error.code in {401, 403} else 502
+            message = (
+                "Reddit hat den App-Zugang abgelehnt. Bitte Client-ID, Secret und Freigabe prüfen."
+                if status == 401
+                else f"Reddit konnte nicht erreicht werden (HTTP {error.code})."
+            )
+            self._send_json(status, {"error": message})
+        except (URLError, RuntimeError, ValueError, TypeError) as error:
+            self._send_json(502, {"error": str(error)})
+
+    def _send_json(self, status: int, payload: object) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")

@@ -20,7 +20,8 @@ $(function () {
     geoSearch: "https://api3.geo.admin.ch/rest/services/api/SearchServer",
     highchartsFallback: "https://code.highcharts.com/highcharts.js",
     raceRoomLeaderboard: "/api/raceroom-leaderboard",
-    raceRoomReader: "https://r.jina.ai/http://game.raceroomracing.com/multiplayer-rankings"
+    raceRoomReader: "https://r.jina.ai/http://game.raceroomracing.com/multiplayer-rankings",
+    redditSearch: "/api/reddit-search"
   };
 
   let chargingStationsPromise = null;
@@ -30,13 +31,36 @@ $(function () {
   let stationLayer = null;
   let stationMarkers = new Map();
   let highchartsLoadPromise = null;
+  let redditResults = [];
+  let redditPage = 1;
+  const REDDIT_PAGE_SIZE = 10;
+
+  function formattedUpdateTime(date = new Date()) {
+    return new Intl.DateTimeFormat("de-CH", {
+      dateStyle: "short",
+      timeStyle: "short"
+    }).format(date);
+  }
+
+  function dataMeta(source, date = new Date()) {
+    return $("<p>", {
+      class: "data-meta mb-0",
+      text: `${source} · aktualisiert ${formattedUpdateTime(date)}`
+    });
+  }
 
   function showLoading($result, message) {
     $result.empty().append(
       $("<p>", {
         class: "result-message result-loading mb-0",
-        text: message
-      })
+        role: "status"
+      }).append(
+        $("<span>", {
+          class: "spinner-border spinner-border-sm",
+          "aria-hidden": "true"
+        }),
+        $("<span>", { text: message })
+      )
     );
   }
 
@@ -67,11 +91,19 @@ $(function () {
       return "Die API hat zu viele Anfragen erhalten. Bitte in einem Moment erneut versuchen.";
     }
 
+    if (xhr && xhr.status === 404) {
+      return "Die angefragten Daten wurden nicht gefunden.";
+    }
+
+    if (xhr && xhr.status >= 500) {
+      return "Der Datendienst ist momentan nicht erreichbar. Bitte später erneut versuchen.";
+    }
+
     if (xhr && xhr.status) {
       return `Die Daten konnten nicht geladen werden (HTTP ${xhr.status}).`;
     }
 
-    return "Die Daten konnten nicht geladen werden. Bitte Internetverbindung und Browser-Konsole prüfen.";
+    return "Keine Verbindung zum Datendienst. Bitte Internetverbindung prüfen und erneut versuchen.";
   }
 
   function loadCat() {
@@ -98,7 +130,7 @@ $(function () {
           showError($result, "Das geladene Katzenbild konnte nicht angezeigt werden.");
         });
 
-        $result.empty().append($image);
+        $result.empty().append($image, dataMeta("Quelle: The Cat API"));
       })
       .fail(function (xhr) {
         showError($result, requestErrorMessage(xhr));
@@ -140,7 +172,8 @@ $(function () {
         $result.empty().append(
           $("<p>", { class: "small text-uppercase fw-semibold mb-0", text: "1 Bitcoin" }),
           $("<p>", { class: "price-value", text: usd }),
-          $("<p>", { class: "price-value", text: chf })
+          $("<p>", { class: "price-value", text: chf }),
+          dataMeta("Quelle: CoinGecko")
         );
       })
       .fail(function (xhr) {
@@ -155,13 +188,15 @@ $(function () {
     requestWeather(LENZBURG, $("#btn-weather"));
   }
 
-  function requestWeather(location, $button) {
+  function requestWeather(location, $button, manageButton = true) {
     const $result = $("#weather-result");
 
-    beginRequest($button, "Wird geladen …");
+    if (manageButton) {
+      beginRequest($button, "Wird geladen …");
+    }
     showLoading($result, `Die Wetterprognose für ${location.name} wird geladen …`);
 
-    $.getJSON(API.weather, {
+    const request = $.getJSON(API.weather, {
       latitude: location.lat,
       longitude: location.lon,
       daily: "temperature_2m_max,temperature_2m_min,precipitation_sum",
@@ -188,8 +223,12 @@ $(function () {
         showError($result, requestErrorMessage(xhr));
       })
       .always(function () {
-        endRequest($button);
+        if (manageButton) {
+          endRequest($button);
+        }
       });
+
+    return request;
   }
 
   function geocodeLocation(searchText) {
@@ -222,6 +261,71 @@ $(function () {
         lon: lon
       };
     });
+  }
+
+  function locationInputIsValid(searchText, $input, $feedback) {
+    if (!searchText) {
+      $feedback.addClass("is-error").text("Bitte eine Schweizer PLZ oder einen Ortsnamen eingeben.");
+      $input.trigger("focus");
+      return false;
+    }
+
+    if (/^\d+$/.test(searchText) && !/^\d{4}$/.test(searchText)) {
+      $feedback.addClass("is-error").text("Bitte eine gültige vierstellige Schweizer PLZ eingeben.");
+      $input.trigger("focus");
+      return false;
+    }
+
+    return true;
+  }
+
+  function searchDashboardLocation() {
+    const $input = $("#dashboard-location");
+    const $button = $("#btn-dashboard-location");
+    const $feedback = $("#dashboard-location-feedback");
+    const searchText = $input.val().trim();
+
+    $feedback.removeClass("is-error").empty();
+    if (!locationInputIsValid(searchText, $input, $feedback)) {
+      return;
+    }
+
+    beginRequest($button, "Standort wird gesucht …");
+    $feedback.text(`„${searchText}“ wird gesucht …`);
+
+    geocodeLocation(searchText)
+      .done(function (location) {
+        let pendingRequests = 2;
+        const finishRequest = function () {
+          pendingRequests -= 1;
+          if (pendingRequests === 0) {
+            endRequest($button);
+            $feedback.text(`Wetter, Ladestationen und Karte wurden für ${location.name} aktualisiert.`);
+          }
+        };
+
+        $("#weather-location, #charging-location, #map-place").val(searchText);
+        $("#dashboard").attr("data-ort", location.name);
+        $("#dashboard-footer-location").text(`Live-Daten aus offenen APIs. Standortbezug: ${location.name}.`);
+        showLocationOnMap(location);
+
+        requestWeather(location, $button, false).always(finishRequest);
+        loadChargingData()
+          .done(function (stations) {
+            renderChargingStations(nearestStations(stations, location), location.name);
+          })
+          .fail(function (xhr) {
+            showError($("#charging-result"), requestErrorMessage(xhr));
+          })
+          .always(finishRequest);
+      })
+      .fail(function (xhr) {
+        const message = xhr && xhr.status === 404
+          ? `Zur Eingabe „${searchText}“ wurde kein Schweizer Ort gefunden.`
+          : requestErrorMessage(xhr);
+        $feedback.addClass("is-error").text(message);
+        endRequest($button);
+      });
   }
 
   function searchWeather() {
@@ -323,7 +427,11 @@ $(function () {
       )
     );
 
-    $result.empty().append($summary, $("<div>", { id: "weather-chart" }));
+    $result.empty().append(
+      $summary,
+      $("<div>", { id: "weather-chart" }),
+      dataMeta("Quelle: Open-Meteo")
+    );
   }
 
   function renderWeatherChart(data) {
@@ -539,6 +647,7 @@ $(function () {
         type: "button",
         class: "charging-station",
         role: "listitem",
+        "data-station-key": station.key,
         "aria-label": `${station.name}, ${details}. Auf Karte zeigen.`
       }).append(
         $("<span>", {
@@ -564,7 +673,8 @@ $(function () {
         class: "small fw-semibold text-center mb-1",
         text: `Die 5 nächsten Ladestationen in ${originLabel}`
       }),
-      $list
+      $list,
+      dataMeta("Quelle: Bundesamt für Energie")
     );
 
     updateStationMarkers();
@@ -665,12 +775,20 @@ $(function () {
   }
 
   function loadMap() {
+    showLocationOnMap(LENZBURG);
+  }
+
+  function showLocationOnMap(location) {
     if (!ensureMap()) {
-      return;
+      return false;
     }
 
-    map.setView([LENZBURG.lat, LENZBURG.lon], LENZBURG.zoom);
-    placeMarker.setLatLng([LENZBURG.lat, LENZBURG.lon]).bindPopup("Lenzburg, Schweiz").openPopup();
+    map.setView([location.lat, location.lon], location.zoom || 14);
+    placeMarker
+      .setLatLng([location.lat, location.lon])
+      .bindPopup(location.name)
+      .openPopup();
+    return true;
   }
 
   function stripHtml(value) {
@@ -687,38 +805,17 @@ $(function () {
       return;
     }
 
-    if (!ensureMap()) {
-      return;
-    }
-
     beginRequest($button, "Suche …");
 
-    $.getJSON(API.geoSearch, {
-      searchText: searchText,
-      type: "locations",
-      limit: 1
-    })
-      .done(function (data) {
-        if (!data.results || !data.results.length) {
-          window.alert(`Der Ort „${searchText}“ wurde nicht gefunden.`);
-          return;
-        }
-
-        const attributes = data.results[0].attrs;
-        const lat = Number(attributes.lat);
-        const lon = Number(attributes.lon);
-        const label = stripHtml(attributes.label) || searchText;
-
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-          window.alert("Für dieses Suchresultat sind keine Koordinaten verfügbar.");
-          return;
-        }
-
-        map.setView([lat, lon], 14);
-        placeMarker.setLatLng([lat, lon]).bindPopup(label).openPopup();
+    geocodeLocation(searchText)
+      .done(function (location) {
+        showLocationOnMap(location);
       })
       .fail(function (xhr) {
-        window.alert(requestErrorMessage(xhr));
+        const message = xhr && xhr.status === 404
+          ? `Der Ort „${searchText}“ wurde nicht gefunden.`
+          : requestErrorMessage(xhr);
+        window.alert(message);
       })
       .always(function () {
         endRequest($button);
@@ -753,8 +850,25 @@ $(function () {
       const marker = L.marker([station.lat, station.lon])
         .bindPopup(popupContentForStation(station))
         .addTo(stationLayer);
+      marker.on("click", function () {
+        highlightStationInList(station, true);
+      });
       stationMarkers.set(station.key, marker);
     });
+  }
+
+  function highlightStationInList(station, scrollIntoView = false) {
+    const $stations = $(".charging-station");
+    const $selected = $stations.filter(function () {
+      return $(this).attr("data-station-key") === station.key;
+    });
+
+    $stations.removeClass("is-active").attr("aria-current", null);
+    $selected.addClass("is-active").attr("aria-current", "true");
+
+    if (scrollIntoView && $selected.length) {
+      $selected[0].scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
   }
 
   function focusStation(station) {
@@ -763,6 +877,7 @@ $(function () {
     }
 
     updateStationMarkers();
+    highlightStationInList(station);
     map.setView([station.lat, station.lon], 17);
 
     const marker = stationMarkers.get(station.key);
@@ -841,9 +956,9 @@ $(function () {
         $("<tr>").append(
           $("<th>", { scope: "row", class: "leaderboard-position", text: driver.position }),
           $("<td>").append($driverLink),
-          $("<td>", { class: "text-end fw-semibold", text: formatRaceRoomNumber(driver.rating, 0) }),
-          $("<td>", { class: "text-end", text: formatRaceRoomNumber(driver.reputation, 1) }),
-          $("<td>", { class: "text-end", text: formatRaceRoomNumber(driver.racesCompleted, 0) })
+          $("<td>", { class: "text-end fw-semibold", "data-label": "Rating", text: formatRaceRoomNumber(driver.rating, 0) }),
+          $("<td>", { class: "text-end", "data-label": "Reputation", text: formatRaceRoomNumber(driver.reputation, 1) }),
+          $("<td>", { class: "text-end", "data-label": "Races", text: formatRaceRoomNumber(driver.racesCompleted, 0) })
         )
       );
     });
@@ -937,6 +1052,157 @@ $(function () {
       });
   }
 
+  function buildRedditQuery() {
+    const topicQueries = [];
+    $(".reddit-topic:checked").each(function () {
+      const query = String($(this).data("query") || "").trim();
+      if (query) {
+        topicQueries.push(`(${query})`);
+      }
+    });
+
+    const customQuery = $("#reddit-query").val().trim();
+    const topics = topicQueries.length ? `(${topicQueries.join(" OR ")})` : "";
+
+    if (customQuery && topics) {
+      return `(${customQuery}) AND ${topics}`;
+    }
+    return customQuery || topics;
+  }
+
+  function redditTopicLabels(post) {
+    const searchableText = `${post.title || ""} ${post.excerpt || ""}`;
+    const labels = [];
+    if (/\bdlp\b|data loss prevention/i.test(searchableText)) {
+      labels.push("DLP");
+    }
+    if (/awareness/i.test(searchableText)) {
+      labels.push("Awareness");
+    }
+    if (/governance/i.test(searchableText)) {
+      labels.push("Governance");
+    }
+    return labels;
+  }
+
+  function renderRedditResults() {
+    const $result = $("#reddit-result");
+    if (!redditResults.length) {
+      $result.empty().append(
+        $("p", {
+          class: "result-message mb-0",
+          text: "Reddit hat zu dieser Suche keine Beiträge zurückgegeben."
+        })
+      );
+      return;
+    }
+
+    const pageCount = Math.ceil(redditResults.length / REDDIT_PAGE_SIZE);
+    redditPage = Math.min(Math.max(redditPage, 1), pageCount);
+    const start = (redditPage - 1) * REDDIT_PAGE_SIZE;
+    const pageItems = redditResults.slice(start, start + REDDIT_PAGE_SIZE);
+    const $list = $("<div>", { class: "reddit-list" });
+
+    pageItems.forEach(function (post) {
+      const publishedAt = Number(post.createdUtc)
+        ? new Intl.DateTimeFormat("de-CH", { dateStyle: "medium" }).format(new Date(Number(post.createdUtc) * 1000))
+        : "Datum unbekannt";
+      const labels = redditTopicLabels(post);
+      const $article = $("<article>", { class: "reddit-post" }).append(
+        $("<a>", {
+          class: "reddit-post-title",
+          href: post.permalink,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: post.title
+        }),
+        $("<p>", {
+          class: "reddit-post-meta",
+          text: `${post.subreddit} · u/${post.author} · ${publishedAt} · ${formatRaceRoomNumber(post.score, 0)} Punkte · ${formatRaceRoomNumber(post.comments, 0)} Kommentare`
+        })
+      );
+
+      if (post.excerpt) {
+        $article.append($("<p>", { class: "reddit-post-excerpt", text: post.excerpt }));
+      }
+
+      if (labels.length) {
+        const $badges = $("<div>", { class: "reddit-topic-badges", "aria-label": "Erkannte Themen" });
+        labels.forEach(function (label) {
+          $badges.append($("<span>", { class: "reddit-topic-badge", text: label }));
+        });
+        $article.append($badges);
+      }
+      $list.append($article);
+    });
+
+    const firstVisible = start + 1;
+    const lastVisible = Math.min(start + REDDIT_PAGE_SIZE, redditResults.length);
+    const $pagination = $("<div>", { class: "reddit-pagination" }).append(
+      $("<button>", {
+        type: "button",
+        class: "btn btn-outline-primary btn-sm",
+        text: "Zurück",
+        disabled: redditPage === 1
+      }).on("click", function () {
+        redditPage -= 1;
+        renderRedditResults();
+      }),
+      $("<span>", {
+        class: "reddit-results-meta",
+        text: `Beiträge ${firstVisible}–${lastVisible} von ${redditResults.length} · Seite ${redditPage} von ${pageCount}`
+      }),
+      $("<button>", {
+        type: "button",
+        class: "btn btn-outline-primary btn-sm",
+        text: "Weiter",
+        disabled: redditPage === pageCount
+      }).on("click", function () {
+        redditPage += 1;
+        renderRedditResults();
+      })
+    );
+
+    $result.empty().append($list, $pagination, dataMeta("Quelle: Reddit"));
+  }
+
+  function loadRedditSearch() {
+    const query = buildRedditQuery();
+    const $button = $("#btn-reddit-search");
+    const $result = $("#reddit-result");
+
+    if (!query) {
+      showError($result, "Bitte mindestens einen Themenfilter auswählen oder einen Suchbegriff eingeben.");
+      $("#reddit-query").trigger("focus");
+      return;
+    }
+
+    beginRequest($button, "Reddit wird durchsucht …");
+    showLoading($result, "Die relevantesten öffentlichen Reddit-Beiträge werden gesucht …");
+
+    $.ajax({
+      url: API.redditSearch,
+      dataType: "json",
+      cache: false,
+      data: { q: query }
+    })
+      .done(function (payload) {
+        redditResults = payload && Array.isArray(payload.results) ? payload.results : [];
+        redditPage = 1;
+        renderRedditResults();
+      })
+      .fail(function (xhr) {
+        const message = xhr && xhr.responseJSON && xhr.responseJSON.error
+          ? xhr.responseJSON.error
+          : requestErrorMessage(xhr);
+        showError($result, message);
+      })
+      .always(function () {
+        endRequest($button);
+      });
+  }
+
+  $("#btn-dashboard-location").on("click", searchDashboardLocation);
   $("#btn-cat").on("click", loadCat);
   $("#btn-bitcoin").on("click", loadBitcoinPrice);
   $("#btn-weather").on("click", loadWeather);
@@ -946,6 +1212,13 @@ $(function () {
   $("#btn-map").on("click", loadMap);
   $("#btn-map-place").on("click", searchPlace);
   $("#btn-leaderboard").on("click", loadRaceRoomLeaderboard);
+  $("#btn-reddit-search").on("click", loadRedditSearch);
+
+  $("#dashboard-location").on("keydown", function (event) {
+    if (event.key === "Enter") {
+      searchDashboardLocation();
+    }
+  });
 
   $("#charging-location").on("keydown", function (event) {
     if (event.key === "Enter") {
@@ -965,5 +1238,21 @@ $(function () {
     }
   });
 
-  loadRaceRoomLeaderboard();
+  $("#reddit-query").on("keydown", function (event) {
+    if (event.key === "Enter") {
+      loadRedditSearch();
+    }
+  });
+
+  function loadInitialDashboard() {
+    loadCat();
+    loadBitcoinPrice();
+    loadWeather();
+    loadChargingForLenzburg();
+    loadMap();
+    loadRaceRoomLeaderboard();
+    loadRedditSearch();
+  }
+
+  loadInitialDashboard();
 });
