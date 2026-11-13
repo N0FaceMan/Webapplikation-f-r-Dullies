@@ -1254,5 +1254,63 @@ $(function () {
     loadRedditSearch();
   }
 
+  function enableScrollMorph() {
+    const cards = Array.from(document.querySelectorAll(".feature-card"));
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (reduceMotion) {
+      return;
+    }
+
+    const viewportCutoff = window.innerHeight * 0.92;
+    const hiddenCards = cards.filter(function (card) {
+      return card.getBoundingClientRect().top > viewportCutoff;
+    });
+
+    hiddenCards.forEach(function (card, index) {
+      card.classList.add("scroll-morph-pending");
+      card.style.setProperty("--morph-delay", `${(index % 2) * 90}ms`);
+    });
+
+    let scrollFramePending = false;
+    let lastScrollY = window.scrollY;
+    let scrollDirection = "down";
+
+    function updateMorphCards() {
+      hiddenCards.forEach(function (card) {
+        const bounds = card.getBoundingClientRect();
+
+        if (scrollDirection === "down" && bounds.top < window.innerHeight * 0.9 && bounds.bottom > 0) {
+          card.classList.add("is-visible");
+        }
+
+        if (scrollDirection === "up" && bounds.top > window.innerHeight * 0.78) {
+          card.classList.remove("is-visible");
+        }
+      });
+    }
+
+    function onScroll() {
+      const currentScrollY = window.scrollY;
+      if (Math.abs(currentScrollY - lastScrollY) > 2) {
+        scrollDirection = currentScrollY > lastScrollY ? "down" : "up";
+      }
+      lastScrollY = currentScrollY;
+
+      if (scrollFramePending) {
+        return;
+      }
+
+      scrollFramePending = true;
+      window.requestAnimationFrame(function () {
+        updateMorphCards();
+        scrollFramePending = false;
+      });
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+  }
+
+  enableScrollMorph();
   loadInitialDashboard();
 });
