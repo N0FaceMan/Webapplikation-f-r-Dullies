@@ -278,6 +278,29 @@ body {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 
+.brainrot-link {
+  display: block;
+  width: 100%;
+}
+
+.brainrot-image {
+  display: block;
+  width: 100%;
+  height: 19rem;
+  object-fit: contain;
+  border-radius: var(--dashboard-component-radius);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.brainrot-caption {
+  width: 100%;
+  color: var(--dashboard-on-blue);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+
 .price-value {
   margin: 0;
   color: var(--dashboard-on-blue);

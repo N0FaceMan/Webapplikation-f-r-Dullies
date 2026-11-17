@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import random
 import re
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -26,10 +27,13 @@ CACHE_SECONDS = 60
 REDDIT_TOKEN_URL = "https://www.reddit.com/api/v1/access_token"
 REDDIT_SEARCH_URL = "https://oauth.reddit.com/search"
 REDDIT_MAX_RESULTS = 100
+GIPHY_SEARCH_URL = "https://api.giphy.com/v1/gifs/search"
+GIPHY_CACHE_SECONDS = 600
 
 _client_config: dict[str, str | int] | None = None
 _leaderboard_cache: tuple[float, dict[str, object]] | None = None
 _reddit_token_cache: tuple[float, str] | None = None
+_giphy_cache: dict[str, tuple[float, list[dict[str, str]]]] = {}
 
 
 class ConfigurationError(RuntimeError):
@@ -56,8 +60,8 @@ def _load_local_environment() -> None:
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip().strip('"').strip("'")
-        if key:
-            os.environ.setdefault(key, value)
+        if key and value and not os.environ.get(key):
+            os.environ[key] = value
 
 
 def _reddit_credentials() -> tuple[str, str, str]:
@@ -158,6 +162,66 @@ def _fetch_reddit_posts(query: str) -> dict[str, object]:
         "results": results,
         "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "source": "https://www.reddit.com/search/",
+    }
+
+
+def _giphy_api_key() -> str:
+    _load_local_environment()
+    api_key = os.environ.get("GIPHY_API_KEY", "").strip()
+    if not api_key:
+        raise ConfigurationError(
+            "Der GIPHY-Zugang ist noch nicht eingerichtet. "
+            "Bitte GIPHY_API_KEY in der lokalen .env-Datei ergänzen."
+        )
+    return api_key
+
+
+def _fetch_brainrot_meme(query: str) -> dict[str, object]:
+    now = time.time()
+    cache_key = query.casefold()
+    cached = _giphy_cache.get(cache_key)
+
+    if cached and now - cached[0] < GIPHY_CACHE_SECONDS:
+        results = cached[1]
+    else:
+        parameters = urlencode({
+            "api_key": _giphy_api_key(),
+            "q": query,
+            "limit": 25,
+            "rating": "pg-13",
+            "lang": "en",
+        })
+        payload, _ = _request_bytes(f"{GIPHY_SEARCH_URL}?{parameters}")
+        response = json.loads(payload.decode("utf-8"))
+        results = []
+
+        for item in response.get("data", []):
+            if not isinstance(item, dict):
+                continue
+            images = item.get("images", {})
+            if not isinstance(images, dict):
+                continue
+            rendition = images.get("downsized", {}) or images.get("fixed_height", {})
+            image_url = rendition.get("url", "") if isinstance(rendition, dict) else ""
+            if not image_url:
+                continue
+            results.append({
+                "id": str(item.get("id") or ""),
+                "title": str(item.get("title") or "Italian Brainrot Meme"),
+                "imageUrl": str(image_url),
+                "pageUrl": str(item.get("url") or "https://giphy.com/"),
+            })
+
+        _giphy_cache[cache_key] = (now, results)
+
+    if not results:
+        raise RuntimeError("GIPHY hat zu dieser Suche keine Memes gefunden.")
+
+    return {
+        "query": query,
+        "result": random.choice(results),
+        "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "source": "https://giphy.com/",
     }
 
 
@@ -351,6 +415,10 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             query = parse_qs(parsed_url.query).get("q", [""])[0].strip()
             self._serve_reddit_search(query)
             return
+        if parsed_url.path == "/api/brainrot-meme":
+            query = parse_qs(parsed_url.query).get("q", ["Italian Brainrot"])[0].strip()
+            self._serve_brainrot_meme(query)
+            return
         super().do_GET()
 
     def _serve_leaderboard(self) -> None:
@@ -381,6 +449,29 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                 "Reddit hat den App-Zugang abgelehnt. Bitte Client-ID, Secret und Freigabe prüfen."
                 if status == 401
                 else f"Reddit konnte nicht erreicht werden (HTTP {error.code})."
+            )
+            self._send_json(status, {"error": message})
+        except (URLError, RuntimeError, ValueError, TypeError) as error:
+            self._send_json(502, {"error": str(error)})
+
+    def _serve_brainrot_meme(self, query: str) -> None:
+        if len(query) < 2:
+            self._send_json(400, {"error": "Bitte mindestens zwei Zeichen eingeben."})
+            return
+        if len(query) > 50:
+            self._send_json(400, {"error": "Die GIPHY-Suchanfrage ist zu lang."})
+            return
+
+        try:
+            self._send_json(200, _fetch_brainrot_meme(query))
+        except ConfigurationError as error:
+            self._send_json(503, {"error": str(error), "configurationRequired": True})
+        except HTTPError as error:
+            status = 401 if error.code in {401, 403} else 502
+            message = (
+                "GIPHY hat den API-Key abgelehnt. Bitte den Schlüssel prüfen."
+                if status == 401
+                else f"GIPHY konnte nicht erreicht werden (HTTP {error.code})."
             )
             self._send_json(status, {"error": message})
         except (URLError, RuntimeError, ValueError, TypeError) as error:

@@ -21,7 +21,10 @@ $(function () {
     highchartsFallback: "https://code.highcharts.com/highcharts.js",
     raceRoomLeaderboard: "/api/raceroom-leaderboard",
     raceRoomReader: "https://r.jina.ai/http://game.raceroomracing.com/multiplayer-rankings",
-    redditSearch: "/api/reddit-search"
+    redditSearch: "/api/reddit-search",
+    brainrotMeme: "/api/brainrot-meme",
+    brainrotFallback: "https://meme-api.com/gimme/ItalianBrainrot",
+    memeApiBase: "https://meme-api.com/gimme"
   };
 
   let chargingStationsPromise = null;
@@ -134,6 +137,149 @@ $(function () {
       })
       .fail(function (xhr) {
         showError($result, requestErrorMessage(xhr));
+      })
+      .always(function () {
+        endRequest($button);
+      });
+  }
+
+  function loadBrainrotMeme() {
+    const query = "Italian Brainrot";
+    const $button = $("#btn-brainrot");
+    const $result = $("#brainrot-result");
+
+    beginRequest($button, "Wird geladen …");
+    showLoading($result, "Ein Brainrot-Meme wird gesucht …");
+
+    const giphyRequest = $.ajax({
+      url: API.brainrotMeme,
+      dataType: "json",
+      cache: false,
+      data: { q: query }
+    }).then(function (payload) {
+      return {
+        meme: payload && payload.result,
+        source: "Powered by GIPHY",
+        updatedAt: payload && payload.updatedAt
+      };
+    }, function () {
+      return $.ajax({
+        url: API.brainrotFallback,
+        dataType: "json",
+        cache: false
+      }).then(function (payload) {
+        if (!payload || !payload.url || payload.nsfw || payload.spoiler) {
+          return $.Deferred().reject({
+            status: 502,
+            responseJSON: { error: "Die alternative Meme-Quelle hat kein geeignetes Bild geliefert." }
+          }).promise();
+        }
+
+        return {
+          meme: {
+            imageUrl: payload.url,
+            pageUrl: payload.postLink || "https://www.reddit.com/r/ItalianBrainrot/",
+            title: payload.title || "Italian Brainrot Meme"
+          },
+          source: "Quelle: r/ItalianBrainrot via Meme_Api",
+          updatedAt: new Date().toISOString()
+        };
+      });
+    });
+
+    giphyRequest
+      .done(function (result) {
+        const meme = result && result.meme;
+        if (!meme || !meme.imageUrl) {
+          showError($result, "Es wurde kein passendes Brainrot-Meme gefunden.");
+          return;
+        }
+
+        const $image = $("<img>", {
+          class: "brainrot-image",
+          src: meme.imageUrl,
+          alt: meme.title || `Italian Brainrot Meme zu ${query}`
+        });
+        const $link = $("<a>", {
+          class: "brainrot-link",
+          href: meme.pageUrl || "https://giphy.com/",
+          target: "_blank",
+          rel: "noopener noreferrer",
+          "aria-label": `${meme.title || "Italian Brainrot Meme"} an der Quelle öffnen`
+        }).append($image);
+
+        $image.on("error", function () {
+          showError($result, "Das geladene Brainrot-Meme konnte nicht angezeigt werden.");
+        });
+
+        $result.empty().append(
+          $link,
+          $("p", { class: "brainrot-caption mb-0", text: meme.title || query }),
+          dataMeta(result.source, result.updatedAt ? new Date(result.updatedAt) : new Date())
+        );
+      })
+      .fail(function (xhr) {
+        const message = xhr && xhr.responseJSON && xhr.responseJSON.error
+          ? xhr.responseJSON.error
+          : requestErrorMessage(xhr);
+        showError($result, message);
+      })
+      .always(function () {
+        endRequest($button);
+      });
+  }
+
+  function loadGeneralMeme() {
+    const category = $("#meme-search-query").val().trim().replace(/^r\//i, "");
+    const $button = $("#btn-meme-search");
+    const $result = $("#meme-search-result");
+
+    if (!/^[a-zA-Z0-9_]{2,21}$/.test(category)) {
+      showError($result, "Bitte eine gültige Meme-Kategorie eingeben, zum Beispiel memes, dankmemes oder wholesomememes.");
+      $("#meme-search-query").trigger("focus");
+      return;
+    }
+
+    beginRequest($button, "Wird gesucht …");
+    showLoading($result, `Ein Meme aus r/${category} wird gesucht …`);
+
+    $.ajax({
+      url: `${API.memeApiBase}/${encodeURIComponent(category)}`,
+      dataType: "json",
+      cache: false
+    })
+      .done(function (payload) {
+        if (!payload || !payload.url || payload.nsfw || payload.spoiler) {
+          showError($result, "Die Meme-API hat kein geeignetes Bild zurückgegeben.");
+          return;
+        }
+
+        const title = payload.title || `Meme aus r/${category}`;
+        const $image = $("<img>", {
+          class: "brainrot-image",
+          src: payload.url,
+          alt: title
+        });
+        const $link = $("<a>", {
+          class: "brainrot-link",
+          href: payload.postLink || `https://www.reddit.com/r/${encodeURIComponent(category)}/`,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          "aria-label": `${title} an der Quelle öffnen`
+        }).append($image);
+
+        $image.on("error", function () {
+          showError($result, "Das geladene Meme konnte nicht angezeigt werden.");
+        });
+
+        $result.empty().append(
+          $link,
+          $("p", { class: "brainrot-caption mb-0", text: title }),
+          dataMeta(`Quelle: r/${payload.subreddit || category} via Meme_Api`)
+        );
+      })
+      .fail(function () {
+        showError($result, `Für „${category}“ wurde keine erreichbare Meme-Kategorie gefunden.`);
       })
       .always(function () {
         endRequest($button);
@@ -1204,6 +1350,8 @@ $(function () {
 
   $("#btn-dashboard-location").on("click", searchDashboardLocation);
   $("#btn-cat").on("click", loadCat);
+  $("#btn-brainrot").on("click", loadBrainrotMeme);
+  $("#btn-meme-search").on("click", loadGeneralMeme);
   $("#btn-bitcoin").on("click", loadBitcoinPrice);
   $("#btn-weather").on("click", loadWeather);
   $("#btn-weather-search").on("click", searchWeather);
@@ -1217,6 +1365,12 @@ $(function () {
   $("#dashboard-location").on("keydown", function (event) {
     if (event.key === "Enter") {
       searchDashboardLocation();
+    }
+  });
+
+  $("#meme-search-query").on("keydown", function (event) {
+    if (event.key === "Enter") {
+      loadGeneralMeme();
     }
   });
 
@@ -1246,6 +1400,8 @@ $(function () {
 
   function loadInitialDashboard() {
     loadCat();
+    loadBrainrotMeme();
+    loadGeneralMeme();
     loadBitcoinPrice();
     loadWeather();
     loadChargingForLenzburg();
