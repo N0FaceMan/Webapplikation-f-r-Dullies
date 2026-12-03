@@ -1,0 +1,377 @@
+.application-page {
+  min-height: 100vh;
+  color: var(--dashboard-on-blue);
+}
+
+.application-page .container {
+  max-width: 72rem;
+}
+
+.application-hero {
+  max-width: 50rem;
+  margin: 0 auto 2rem;
+  text-align: center;
+  animation: form-rise 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.application-eyebrow {
+  margin-bottom: 0.65rem;
+  color: #9eacff;
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.application-hero h1 {
+  margin-bottom: 0.8rem;
+  font-size: clamp(2.25rem, 6vw, 4.75rem);
+  font-weight: 780;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+
+.application-hero > p:last-child {
+  max-width: 38rem;
+  margin: 0 auto;
+  color: var(--dashboard-on-blue-muted);
+  font-size: 1.05rem;
+}
+
+.application-card {
+  overflow: hidden;
+  border-radius: 1.15rem;
+  background-color: var(--dashboard-blue);
+  background-image: var(--dashboard-blue-gradient);
+  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.34);
+  animation: form-rise 750ms 80ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.application-card-intro {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.application-card-intro h2 {
+  margin: 0.25rem 0 0;
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  font-weight: 750;
+}
+
+.application-card-intro p {
+  max-width: 27rem;
+  margin: 0;
+  color: var(--dashboard-on-blue-muted);
+}
+
+.application-step,
+.optional-label {
+  color: var(--dashboard-blue-hover);
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#application-form {
+  padding: 0 clamp(1.25rem, 4vw, 3rem) clamp(1.5rem, 4vw, 3rem);
+}
+
+.webhook-test-notice {
+  margin: 1.25rem clamp(1.25rem, 4vw, 3rem) 0;
+  padding: 1rem 1.1rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 211, 105, 0.14);
+  color: #fff4cd;
+}
+
+.webhook-test-notice p {
+  margin: 0.2rem 0 0;
+  color: rgba(255, 244, 205, 0.82);
+  font-size: 0.88rem;
+}
+
+.form-section {
+  margin: 0;
+  padding: clamp(1.75rem, 5vw, 3.25rem) 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.form-section legend {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.35rem;
+  color: var(--dashboard-on-blue);
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  font-weight: 720;
+}
+
+.section-number {
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--dashboard-blue-hover);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.section-description {
+  margin: 0 0 1.5rem 3.2rem;
+  color: var(--dashboard-on-blue-muted);
+}
+
+.application-card .form-label {
+  color: var(--dashboard-on-blue);
+  font-weight: 650;
+}
+
+.application-card .form-control,
+.application-card .form-select {
+  min-height: 3.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 0.65rem;
+  background-color: rgba(255, 255, 255, 0.96);
+  color: var(--dashboard-content-text);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.application-card textarea.form-control {
+  min-height: 12rem;
+  resize: vertical;
+}
+
+.application-card .form-control:hover,
+.application-card .form-select:hover {
+  border-color: var(--dashboard-blue-hover);
+}
+
+.application-card .form-control:focus,
+.application-card .form-select:focus {
+  border-color: var(--dashboard-blue-hover);
+  box-shadow: 0 0 0 0.25rem rgba(189, 231, 247, 0.26);
+  transform: translateY(-1px);
+}
+
+.application-card .form-text,
+.character-counter {
+  color: var(--dashboard-on-blue-muted);
+  font-size: 0.8rem;
+}
+
+.application-card .invalid-feedback {
+  color: #ffe1e5;
+}
+
+.application-card .was-validated .form-control:invalid,
+.application-card .was-validated .form-select:invalid,
+.application-card .form-control.is-invalid {
+  border-color: #ff98a6;
+  background-image: none;
+  box-shadow: 0 0 0 0.18rem rgba(255, 152, 166, 0.2);
+}
+
+.application-card .was-validated .form-control:valid,
+.application-card .was-validated .form-select:valid,
+.application-card .form-control.is-valid {
+  border-color: #80e5b0;
+  background-image: none;
+}
+
+.privacy-check {
+  padding: 1.1rem 1.1rem 1.1rem 3rem;
+  border-radius: 0.75rem;
+  background: rgba(3, 15, 58, 0.28);
+}
+
+.privacy-check .form-check-input {
+  margin-left: -1.9rem;
+}
+
+.privacy-check .form-check-label {
+  color: var(--dashboard-on-blue);
+}
+
+.privacy-check a {
+  color: var(--dashboard-blue-hover);
+  font-weight: 700;
+  text-underline-offset: 0.18em;
+}
+
+.privacy-check a:hover,
+.privacy-check a:focus-visible {
+  color: #ffffff;
+}
+
+.security-note {
+  display: flex;
+  gap: 0.85rem;
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.security-note svg {
+  flex: 0 0 1.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: var(--dashboard-blue-hover);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.security-note p {
+  margin: 0.15rem 0 0;
+  color: var(--dashboard-on-blue-muted);
+  font-size: 0.86rem;
+}
+
+.form-status {
+  display: none;
+  margin-top: 1.5rem;
+  padding: 1rem 1.1rem;
+  border-radius: 0.7rem;
+}
+
+.form-status.is-visible {
+  display: block;
+}
+
+.form-status.is-success {
+  background: rgba(24, 132, 82, 0.42);
+  color: #e2fff0;
+}
+
+.form-status.is-error {
+  background: rgba(139, 18, 38, 0.5);
+  color: #ffe8eb;
+}
+
+.webhook-response {
+  margin-top: 1rem;
+  padding: 1.1rem;
+  border-radius: 0.75rem;
+  background: rgba(3, 15, 58, 0.42);
+}
+
+.webhook-response-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.8rem;
+}
+
+.webhook-response h3 {
+  margin: 0.15rem 0 0;
+  font-size: 1.1rem;
+}
+
+.webhook-response code {
+  color: var(--dashboard-blue-hover);
+}
+
+.webhook-response pre {
+  max-height: 16rem;
+  margin: 0;
+  padding: 1rem;
+  overflow: auto;
+  border-radius: 0.55rem;
+  background: #071538;
+  color: #ecf2ff;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.application-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 1.5rem;
+}
+
+.application-actions p {
+  margin: 0;
+  color: var(--dashboard-on-blue-muted);
+  font-size: 0.85rem;
+}
+
+.btn-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 3.2rem;
+  padding-inline: 1.4rem;
+}
+
+.btn-submit svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.bot-field {
+  position: absolute !important;
+  left: -10000px !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+}
+
+@keyframes form-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 767.98px) {
+  .application-card-intro,
+  .application-actions,
+  .webhook-response-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .application-actions .btn-submit {
+    width: 100%;
+  }
+
+  .section-description {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .application-hero,
+  .application-card {
+    animation: none;
+  }
+
+  .application-card .form-control,
+  .application-card .form-select {
+    transition: none;
+  }
+}

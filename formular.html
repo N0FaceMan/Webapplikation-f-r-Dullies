@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="de-CH">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Sicheres Online-Bewerbungsformular für ein Praktikum.">
+    <title>Praktikumsbewerbung | Dashboard</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <link rel="stylesheet" href="styles.css?v=20261203-1">
+    <link rel="stylesheet" href="formular.css?v=20261203-1">
+  </head>
+
+  <body>
+    <div class="app-shell">
+      <aside class="app-sidebar" aria-label="Hauptnavigation">
+        <a class="app-brand" href="/" aria-label="Dashboard Startseite">
+          <span class="app-brand-mark" aria-hidden="true">D</span>
+          <span>
+            <strong>Dashboard</strong>
+            <small>Frontend Webapplikation</small>
+          </span>
+        </a>
+        <nav class="app-navigation" aria-label="Seitennavigation">
+          <a class="app-nav-link" href="/">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+            <span>Home</span>
+          </a>
+          <a class="app-nav-link active" href="/formular" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v16l-7-3-7 3V5a2 2 0 0 1 2-2zm2 5h6M9 12h6"/></svg>
+            <span>Formular</span>
+          </a>
+        </nav>
+      </aside>
+
+      <div class="app-page application-page">
+        <main class="container py-4 py-lg-5">
+          <header class="application-hero">
+            <p class="application-eyebrow">Praktikum · Online-Bewerbung</p>
+            <h1>Zeig uns, wer du bist.</h1>
+            <p>Fülle das Formular vollständig aus. Pflichtfelder sind mit einem Stern gekennzeichnet.</p>
+          </header>
+
+          <div class="application-card">
+            <div class="application-card-intro">
+              <div>
+                <span class="application-step">Bewerbung</span>
+                <h2>Deine Angaben</h2>
+              </div>
+              <p>Plane ungefähr 8 Minuten ein. Deine Eingaben werden vor dem Versand geprüft.</p>
+            </div>
+
+            <div class="webhook-test-notice" role="note">
+              <strong>Testbetrieb mit Webhook.site</strong>
+              <p>Bitte nur fiktive Bewerbungsdaten und ein Test-PDF verwenden. Die übermittelten Daten werden beim externen Testdienst Webhook.site sichtbar und bei kostenlosen URLs zeitlich begrenzt gespeichert.</p>
+            </div>
+
+            <form id="application-form" class="needs-validation" action="/api/applications" method="post" enctype="multipart/form-data" novalidate>
+              <input type="hidden" name="csrf_token" id="csrf-token">
+
+              <div class="bot-field" aria-hidden="true">
+                <label for="company-website">Website des Unternehmens</label>
+                <input id="company-website" name="company_website" type="text" tabindex="-1" autocomplete="off">
+              </div>
+
+              <fieldset class="form-section">
+                <legend>
+                  <span class="section-number" aria-hidden="true">01</span>
+                  Persönliche Angaben
+                </legend>
+                <p class="section-description">Damit wir deine Bewerbung richtig zuordnen können.</p>
+
+                <div class="row g-3">
+                  <div class="col-md-4">
+                    <label for="gender" class="form-label">Geschlecht <span aria-hidden="true">*</span></label>
+                    <select id="gender" name="gender" class="form-select" required autocomplete="sex">
+                      <option value="" selected disabled>Bitte auswählen</option>
+                      <option value="frau">Frau</option>
+                      <option value="mann">Mann</option>
+                      <option value="divers">Divers</option>
+                      <option value="keine_angabe">Keine Angabe</option>
+                    </select>
+                    <div class="invalid-feedback">Bitte eine Auswahl treffen.</div>
+                  </div>
+
+                  <div class="col-md-4">
+                    <label for="first-name" class="form-label">Vorname <span aria-hidden="true">*</span></label>
+                    <input id="first-name" name="first_name" type="text" class="form-control" minlength="2" maxlength="80" autocomplete="given-name" required>
+                    <div class="invalid-feedback">Bitte deinen Vornamen eingeben.</div>
+                  </div>
+
+                  <div class="col-md-4">
+                    <label for="last-name" class="form-label">Name <span aria-hidden="true">*</span></label>
+                    <input id="last-name" name="last_name" type="text" class="form-control" minlength="2" maxlength="80" autocomplete="family-name" required>
+                    <div class="invalid-feedback">Bitte deinen Nachnamen eingeben.</div>
+                  </div>
+
+                  <div class="col-md-8">
+                    <label for="street" class="form-label">Strasse und Nr. <span aria-hidden="true">*</span></label>
+                    <input id="street" name="street" type="text" class="form-control" minlength="3" maxlength="120" autocomplete="street-address" placeholder="Beispielstrasse 12" required>
+                    <div class="invalid-feedback">Bitte Strasse und Hausnummer eingeben.</div>
+                  </div>
+
+                  <div class="col-4 col-md-2">
+                    <label for="postal-code" class="form-label">PLZ <span aria-hidden="true">*</span></label>
+                    <input id="postal-code" name="postal_code" type="text" class="form-control" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="postal-code" placeholder="5600" required>
+                    <div class="invalid-feedback">Vier Ziffern eingeben.</div>
+                  </div>
+
+                  <div class="col-8 col-md-2">
+                    <label for="city" class="form-label">Ort <span aria-hidden="true">*</span></label>
+                    <input id="city" name="city" type="text" class="form-control" minlength="2" maxlength="80" autocomplete="address-level2" required>
+                    <div class="invalid-feedback">Bitte den Ort eingeben.</div>
+                  </div>
+
+                  <div class="col-md-4">
+                    <label for="birth-date" class="form-label">Geburtsdatum <span aria-hidden="true">*</span></label>
+                    <input id="birth-date" name="birth_date" type="date" class="form-control" min="1900-01-01" autocomplete="bday" required>
+                    <div class="invalid-feedback">Bitte ein gültiges Geburtsdatum wählen.</div>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="form-section">
+                <legend>
+                  <span class="section-number" aria-hidden="true">02</span>
+                  Kontakt
+                </legend>
+                <p class="section-description">Wie können wir dich am besten erreichen?</p>
+
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label for="email" class="form-label">E-Mail <span aria-hidden="true">*</span></label>
+                    <input id="email" name="email" type="email" class="form-control" maxlength="254" autocomplete="email" placeholder="vorname.name@beispiel.ch" required>
+                    <div class="invalid-feedback">Bitte eine gültige E-Mail-Adresse eingeben.</div>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label for="phone" class="form-label">Handy-Nummer <span aria-hidden="true">*</span></label>
+                    <input id="phone" name="phone" type="tel" class="form-control" inputmode="tel" pattern="[+0-9 ()/-]{8,24}" maxlength="24" autocomplete="tel" placeholder="+41 79 123 45 67" required>
+                    <div class="invalid-feedback">Bitte eine gültige Handy-Nummer eingeben.</div>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label for="contact-method" class="form-label">Bevorzugte Kontaktaufnahme <span aria-hidden="true">*</span></label>
+                    <select id="contact-method" name="contact_method" class="form-select" required>
+                      <option value="" selected disabled>Bitte auswählen</option>
+                      <option value="email">E-Mail</option>
+                      <option value="phone">Telefon</option>
+                    </select>
+                    <div class="invalid-feedback">Bitte einen Kontaktweg wählen.</div>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="form-section">
+                <legend>
+                  <span class="section-number" aria-hidden="true">03</span>
+                  Deine Bewerbung
+                </legend>
+                <p class="section-description">Erzähl uns, was dich motiviert und was du bereits mitbringst.</p>
+
+                <div class="row g-3">
+                  <div class="col-12">
+                    <div class="d-flex justify-content-between gap-3">
+                      <label for="motivation" class="form-label">Motivationsschreiben <span aria-hidden="true">*</span></label>
+                      <span id="motivation-counter" class="character-counter" aria-live="polite">0 / 3000</span>
+                    </div>
+                    <textarea id="motivation" name="motivation" class="form-control" rows="8" minlength="120" maxlength="3000" placeholder="Warum interessierst du dich für dieses Praktikum? Was möchtest du lernen?" required></textarea>
+                    <div class="form-text">Mindestens 120 Zeichen.</div>
+                    <div class="invalid-feedback">Bitte mindestens 120 Zeichen schreiben.</div>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label for="resume" class="form-label">Lebenslauf als PDF <span aria-hidden="true">*</span></label>
+                    <input id="resume" name="resume" type="file" class="form-control" accept="application/pdf,.pdf" required aria-describedby="resume-help">
+                    <div id="resume-help" class="form-text">Nur PDF, maximal 5 MB.</div>
+                    <div class="invalid-feedback">Bitte eine PDF-Datei bis maximal 5 MB auswählen.</div>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label for="portfolio-url" class="form-label">Link zum Portfolio <span class="optional-label">optional</span></label>
+                    <input id="portfolio-url" name="portfolio_url" type="url" class="form-control" maxlength="500" inputmode="url" autocomplete="url" placeholder="https://mein-portfolio.ch">
+                    <div class="invalid-feedback">Bitte eine vollständige URL mit https:// eingeben.</div>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="form-section form-section-privacy">
+                <legend>
+                  <span class="section-number" aria-hidden="true">04</span>
+                  Datenschutz und Versand
+                </legend>
+
+                <div class="form-check privacy-check">
+                  <input id="privacy" name="privacy_accepted" class="form-check-input" type="checkbox" value="accepted" required>
+                  <label class="form-check-label" for="privacy">
+                    Ich habe die externen
+                    <a href="https://www.edoeb.admin.ch/de/datenschutz" target="_blank" rel="noopener noreferrer">Datenschutzinformationen</a>
+                    gelesen und akzeptiere die testweise Übermittlung meiner Angaben an
+                    <a href="https://webhook.site/" target="_blank" rel="noopener noreferrer">Webhook.site</a>. <span aria-hidden="true">*</span>
+                  </label>
+                  <div class="invalid-feedback">Die Zustimmung ist für den Versand erforderlich.</div>
+                </div>
+
+                <div class="security-note" role="note">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.8 2.8 8.2 7 10 4.2-1.8 7-5.2 7-10V6zM9 12l2 2 4-5"/></svg>
+                  <div>
+                    <strong>Geschützter Versand</strong>
+                    <p>Einmal-Token, Zeitprüfung, Bot-Falle, Ratenbegrenzung und serverseitige Validierung schützen den Endpoint.</p>
+                  </div>
+                </div>
+              </fieldset>
+
+              <div id="form-status" class="form-status" role="status" aria-live="polite"></div>
+
+              <section id="webhook-response" class="webhook-response" aria-labelledby="webhook-response-title" hidden>
+                <div class="webhook-response-heading">
+                  <div>
+                    <span class="application-step">HTTP-Response</span>
+                    <h3 id="webhook-response-title">Antwort von Webhook.site</h3>
+                  </div>
+                  <code id="webhook-response-meta"></code>
+                </div>
+                <pre id="webhook-response-body"></pre>
+              </section>
+
+              <div class="application-actions">
+                <p><span aria-hidden="true">*</span> Pflichtfelder</p>
+                <button id="submit-application" type="submit" class="btn btn-dashboard btn-submit">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg>
+                  <span>Bewerbung senden</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    <script src="formular.js?v=20261203-1"></script>
+  </body>
+</html>
