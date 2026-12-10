@@ -7,14 +7,14 @@
     <title>Praktikumsbewerbung | Dashboard</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-    <link rel="stylesheet" href="styles.css?v=20261203-1">
-    <link rel="stylesheet" href="formular.css?v=20261203-1">
+    <link rel="stylesheet" href="styles.css?v=20261210-1">
+    <link rel="stylesheet" href="formular.css?v=20261210-1">
   </head>
 
   <body>
     <div class="app-shell">
       <aside class="app-sidebar" aria-label="Hauptnavigation">
-        <a class="app-brand" href="/" aria-label="Dashboard Startseite">
+        <a class="app-brand" href="./index_erweitert.html" aria-label="Dashboard Startseite">
           <span class="app-brand-mark" aria-hidden="true">D</span>
           <span>
             <strong>Dashboard</strong>
@@ -22,11 +22,11 @@
           </span>
         </a>
         <nav class="app-navigation" aria-label="Seitennavigation">
-          <a class="app-nav-link" href="/">
+          <a class="app-nav-link" href="./index_erweitert.html">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
             <span>Home</span>
           </a>
-          <a class="app-nav-link active" href="/formular" aria-current="page">
+          <a class="app-nav-link active" href="./formular.html" aria-current="page">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v16l-7-3-7 3V5a2 2 0 0 1 2-2zm2 5h6M9 12h6"/></svg>
             <span>Formular</span>
           </a>
@@ -55,7 +55,7 @@
               <p>Bitte nur fiktive Bewerbungsdaten und ein Test-PDF verwenden. Die übermittelten Daten werden beim externen Testdienst Webhook.site sichtbar und bei kostenlosen URLs zeitlich begrenzt gespeichert.</p>
             </div>
 
-            <form id="application-form" class="needs-validation" action="/api/applications" method="post" enctype="multipart/form-data" novalidate>
+            <form id="application-form" class="needs-validation" action="" data-local-action="/api/applications" data-webhook-url="https://webhook.site/2d1c8cfb-e0a7-44fb-a24b-aba361c0c938" method="post" enctype="multipart/form-data" target="_blank" novalidate>
               <input type="hidden" name="csrf_token" id="csrf-token">
 
               <div class="bot-field" aria-hidden="true">
@@ -203,11 +203,11 @@
                   <div class="invalid-feedback">Die Zustimmung ist für den Versand erforderlich.</div>
                 </div>
 
-                <div class="security-note" role="note">
+                <div class="security-note" id="form-security-note" role="note">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.8 2.8 8.2 7 10 4.2-1.8 7-5.2 7-10V6zM9 12l2 2 4-5"/></svg>
                   <div>
                     <strong>Geschützter Versand</strong>
-                    <p>Einmal-Token, Zeitprüfung, Bot-Falle, Ratenbegrenzung und serverseitige Validierung schützen den Endpoint.</p>
+                    <p>Im lokalen Entwicklungsmodus schützen Einmal-Token, Zeitprüfung, Bot-Falle, Ratenbegrenzung und serverseitige Validierung den Endpoint.</p>
                   </div>
                 </div>
               </fieldset>
@@ -239,6 +239,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
-    <script src="formular.js?v=20261203-1"></script>
+    <script src="formular.js?v=20261210-2"></script>
   </body>
 </html>

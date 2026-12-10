@@ -12,10 +12,26 @@
   const submitButton = document.querySelector("#submit-application");
   const submitLabel = submitButton.querySelector("span");
   const status = document.querySelector("#form-status");
+  const securityNote = document.querySelector("#form-security-note p");
   const webhookResponse = document.querySelector("#webhook-response");
   const webhookResponseMeta = document.querySelector("#webhook-response-meta");
   const webhookResponseBody = document.querySelector("#webhook-response-body");
   const MAX_PDF_BYTES = 5 * 1024 * 1024;
+  const MIN_FILL_TIME_MS = 3000;
+  const formStartedAt = Date.now();
+  const localHosts = new Set(["127.0.0.1", "localhost", "::1"]);
+  const staticPreview = new URLSearchParams(window.location.search).has("static");
+  const usesLocalBackend = localHosts.has(window.location.hostname) && !staticPreview;
+  const webhookUrl = form.dataset.webhookUrl || "";
+
+  if (usesLocalBackend) {
+    form.action = form.dataset.localAction;
+    form.removeAttribute("target");
+  } else {
+    form.action = webhookUrl;
+    csrfInput.disabled = true;
+    securityNote.textContent = "Auf GitHub Pages prüft der Browser die Eingaben und eine Bot-Falle erschwert automatische Einsendungen. Da statisches Hosting keine serverseitige Prüfung ausführt, dürfen hier nur fiktive Testdaten verwendet werden.";
+  }
 
   birthDate.max = new Date().toISOString().slice(0, 10);
 
@@ -85,18 +101,48 @@
   resume.addEventListener("change", validatePdf);
 
   form.addEventListener("submit", async (event) => {
-    event.preventDefault();
     event.stopPropagation();
     clearStatus();
     validatePdf();
     form.classList.add("was-validated");
 
     if (!form.checkValidity()) {
+      event.preventDefault();
       const firstInvalid = form.querySelector(":invalid");
       firstInvalid?.focus();
       showStatus("Bitte prüfe die markierten Felder.", "error");
       return;
     }
+
+    if (form.elements.company_website.value.trim()) {
+      event.preventDefault();
+      showStatus("Die Einsendung wurde als automatisiert erkannt.", "error");
+      return;
+    }
+
+    if (!usesLocalBackend) {
+      if (!/^https:\/\/webhook\.site\/[0-9a-f-]{36}$/i.test(webhookUrl)) {
+        event.preventDefault();
+        showStatus("Der Webhook für die veröffentlichte Testseite ist noch nicht eingerichtet.", "error");
+        return;
+      }
+      if (Date.now() - formStartedAt < MIN_FILL_TIME_MS) {
+        event.preventDefault();
+        showStatus("Das Formular wurde ungewöhnlich schnell versendet. Bitte kurz warten und erneut versuchen.", "error");
+        return;
+      }
+
+      showStatus("Die Testbewerbung wird an Webhook.site gesendet. Die Serverantwort öffnet sich in einem neuen Tab.", "success");
+      submitButton.disabled = true;
+      submitLabel.textContent = "Wird an Webhook.site gesendet …";
+      window.setTimeout(() => {
+        submitButton.disabled = false;
+        submitLabel.textContent = "Bewerbung senden";
+      }, 1500);
+      return;
+    }
+
+    event.preventDefault();
 
     if (!csrfInput.value) {
       showStatus("Der Sicherheits-Token fehlt. Bitte kurz warten und erneut versuchen.", "error");
@@ -136,5 +182,9 @@
   });
 
   updateCounter();
-  refreshTokenSilently();
+  if (usesLocalBackend) {
+    refreshTokenSilently();
+  } else if (!webhookUrl) {
+    showStatus("Der Webhook für die veröffentlichte Testseite ist noch nicht eingerichtet.", "error");
+  }
 })();

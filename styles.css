@@ -596,115 +596,6 @@ body {
   text-align: right;
 }
 
-.reddit-body {
-  min-height: auto;
-}
-
-.reddit-search-controls,
-.reddit-result {
-  color: var(--dashboard-on-blue);
-}
-
-.reddit-search-intro {
-  color: var(--dashboard-on-blue-muted);
-  text-align: center;
-}
-
-.reddit-topic-filters {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem 1.5rem;
-}
-
-.reddit-result {
-  min-height: 16rem;
-}
-
-.reddit-result > .placeholder-icon,
-.reddit-result > .placeholder-description {
-  display: block;
-  margin-right: auto;
-  margin-left: auto;
-}
-
-.reddit-result > .placeholder-icon {
-  margin-top: 2.5rem;
-  color: var(--dashboard-icon);
-}
-
-.reddit-list {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.reddit-post {
-  padding: 1rem;
-  border: 1px solid var(--dashboard-border-soft);
-  border-radius: var(--dashboard-component-radius);
-  background: var(--dashboard-surface-strong);
-}
-
-.reddit-post-title {
-  display: inline-block;
-  margin-bottom: 0.35rem;
-  color: var(--dashboard-table-head-text);
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1.35;
-  text-decoration: none;
-}
-
-.reddit-post-title:hover,
-.reddit-post-title:focus-visible {
-  color: var(--dashboard-blue);
-  text-decoration: underline;
-}
-
-.reddit-post-meta,
-.reddit-post-excerpt {
-  color: var(--dashboard-content-muted);
-}
-
-.reddit-results-meta {
-  color: var(--dashboard-on-blue-muted);
-}
-
-.reddit-post-meta {
-  margin-bottom: 0.45rem;
-  font-size: 0.8rem;
-}
-
-.reddit-post-excerpt {
-  margin-bottom: 0;
-  font-size: 0.9rem;
-}
-
-.reddit-topic-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.65rem;
-}
-
-.reddit-topic-badge {
-  padding: 0.2rem 0.5rem;
-  border-radius: 999px;
-  background: var(--dashboard-table-head);
-  color: var(--dashboard-table-head-text);
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.reddit-pagination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
 @media (max-width: 575.98px) {
   .dashboard-location {
     grid-template-columns: 1fr;
@@ -721,16 +612,6 @@ body {
     border-radius: var(--dashboard-radius) !important;
   }
 
-  .reddit-search-controls .input-group {
-    display: grid;
-    gap: 0.5rem;
-  }
-
-  .reddit-search-controls .form-control,
-  .reddit-search-controls .btn {
-    width: 100%;
-    border-radius: var(--dashboard-radius) !important;
-  }
 }
 
 @media (max-width: 767.98px) {

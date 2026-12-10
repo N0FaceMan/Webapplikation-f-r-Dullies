@@ -8,7 +8,7 @@
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=20261117-1">
+  <link rel="stylesheet" href="styles.css?v=20261210-1">
   </head>
 
   <body>
@@ -24,7 +24,7 @@
 
     <div class="app-shell">
       <aside class="app-sidebar" aria-label="Hauptnavigation">
-        <a class="app-brand" href="/" aria-label="Dashboard Startseite">
+        <a class="app-brand" href="./index_erweitert.html" aria-label="Dashboard Startseite">
           <span class="app-brand-mark" aria-hidden="true">D</span>
           <span>
             <strong>Dashboard</strong>
@@ -32,11 +32,11 @@
           </span>
         </a>
         <nav class="app-navigation" aria-label="Seitennavigation">
-          <a class="app-nav-link active" href="/" aria-current="page">
+          <a class="app-nav-link active" href="./index_erweitert.html" aria-current="page">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
             <span>Home</span>
           </a>
-          <a class="app-nav-link" href="/formular">
+          <a class="app-nav-link" href="./formular.html">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v16l-7-3-7 3V5a2 2 0 0 1 2-2zm2 5h6M9 12h6"/></svg>
             <span>Formular</span>
           </a>
@@ -200,45 +200,6 @@
           </div>
         </section>
 
-        <section class="col-12 reddit-column" aria-labelledby="reddit-title">
-          <div class="card feature-card shadow-sm">
-            <div class="feature-header d-flex align-items-center justify-content-center">
-              <h2 class="feature-title" id="reddit-title">Reddit-Suche: Top 100 Beiträge</h2>
-            </div>
-            <div class="card-body feature-body reddit-body d-flex flex-column gap-3">
-              <div class="reddit-search-controls">
-                <p class="reddit-search-intro mb-3">
-                  Durchsucht öffentliche Reddit-Beiträge nach Relevanz – ohne Verknüpfung eines Privatkontos.
-                </p>
-                <fieldset class="mb-3">
-                  <legend class="visually-hidden">Themenfilter für die Reddit-Suche</legend>
-                  <div class="reddit-topic-filters">
-                    <div class="form-check">
-                      <input class="form-check-input reddit-topic" type="checkbox" value="dlp" data-query="DLP OR &quot;Data Loss Prevention&quot;" id="reddit-topic-dlp" checked>
-                      <label class="form-check-label" for="reddit-topic-dlp">DLP</label>
-                    </div>
-                    <div class="form-check">
-                      <input class="form-check-input reddit-topic" type="checkbox" value="awareness" data-query="Awareness OR &quot;Security Awareness&quot;" id="reddit-topic-awareness" checked>
-                      <label class="form-check-label" for="reddit-topic-awareness">Awareness</label>
-                    </div>
-                    <div class="form-check">
-                      <input class="form-check-input reddit-topic" type="checkbox" value="governance" data-query="Governance OR &quot;Security Governance&quot;" id="reddit-topic-governance" checked>
-                      <label class="form-check-label" for="reddit-topic-governance">Governance</label>
-                    </div>
-                  </div>
-                </fieldset>
-                <div class="input-group">
-                  <input id="reddit-query" type="search" class="form-control" placeholder="Optionaler zusätzlicher Suchbegriff" aria-label="Zusätzlicher Suchbegriff für Reddit">
-                  <button id="btn-reddit-search" type="button" class="btn btn-dashboard">Reddit durchsuchen</button>
-                </div>
-              </div>
-              <div id="reddit-result" class="feature-result reddit-result" aria-live="polite">
-                <svg class="placeholder-icon" aria-hidden="true"><use href="#placeholder-bild"></use></svg>
-                <p class="placeholder-description">Hier erscheinen bis zu 100 relevante öffentliche Reddit-Beiträge.</p>
-              </div>
-            </div>
-          </div>
-        </section>
       </div>
 
       <p id="dashboard-footer-location" class="small text-white-50 text-center mt-4 mb-0">
@@ -253,6 +214,6 @@
     <script src="https://cdn.jsdelivr.net/npm/highcharts@12.4.0/highcharts.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/highcharts@12.4.0/modules/accessibility.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="app.js?v=20261117-4"></script>
+    <script src="app.js?v=20261210-1"></script>
   </body>
 </html>

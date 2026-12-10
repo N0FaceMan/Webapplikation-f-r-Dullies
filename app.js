@@ -21,7 +21,6 @@ $(function () {
     highchartsFallback: "https://code.highcharts.com/highcharts.js",
     raceRoomLeaderboard: "/api/raceroom-leaderboard",
     raceRoomReader: "https://r.jina.ai/http://game.raceroomracing.com/multiplayer-rankings",
-    redditSearch: "/api/reddit-search",
     brainrotMeme: "/api/brainrot-meme",
     brainrotFallback: "https://meme-api.com/gimme/ItalianBrainrot",
     memeApiBase: "https://meme-api.com/gimme"
@@ -34,9 +33,6 @@ $(function () {
   let stationLayer = null;
   let stationMarkers = new Map();
   let highchartsLoadPromise = null;
-  let redditResults = [];
-  let redditPage = 1;
-  const REDDIT_PAGE_SIZE = 10;
 
   function formattedUpdateTime(date = new Date()) {
     return new Intl.DateTimeFormat("de-CH", {
@@ -1198,156 +1194,6 @@ $(function () {
       });
   }
 
-  function buildRedditQuery() {
-    const topicQueries = [];
-    $(".reddit-topic:checked").each(function () {
-      const query = String($(this).data("query") || "").trim();
-      if (query) {
-        topicQueries.push(`(${query})`);
-      }
-    });
-
-    const customQuery = $("#reddit-query").val().trim();
-    const topics = topicQueries.length ? `(${topicQueries.join(" OR ")})` : "";
-
-    if (customQuery && topics) {
-      return `(${customQuery}) AND ${topics}`;
-    }
-    return customQuery || topics;
-  }
-
-  function redditTopicLabels(post) {
-    const searchableText = `${post.title || ""} ${post.excerpt || ""}`;
-    const labels = [];
-    if (/\bdlp\b|data loss prevention/i.test(searchableText)) {
-      labels.push("DLP");
-    }
-    if (/awareness/i.test(searchableText)) {
-      labels.push("Awareness");
-    }
-    if (/governance/i.test(searchableText)) {
-      labels.push("Governance");
-    }
-    return labels;
-  }
-
-  function renderRedditResults() {
-    const $result = $("#reddit-result");
-    if (!redditResults.length) {
-      $result.empty().append(
-        $("p", {
-          class: "result-message mb-0",
-          text: "Reddit hat zu dieser Suche keine Beiträge zurückgegeben."
-        })
-      );
-      return;
-    }
-
-    const pageCount = Math.ceil(redditResults.length / REDDIT_PAGE_SIZE);
-    redditPage = Math.min(Math.max(redditPage, 1), pageCount);
-    const start = (redditPage - 1) * REDDIT_PAGE_SIZE;
-    const pageItems = redditResults.slice(start, start + REDDIT_PAGE_SIZE);
-    const $list = $("<div>", { class: "reddit-list" });
-
-    pageItems.forEach(function (post) {
-      const publishedAt = Number(post.createdUtc)
-        ? new Intl.DateTimeFormat("de-CH", { dateStyle: "medium" }).format(new Date(Number(post.createdUtc) * 1000))
-        : "Datum unbekannt";
-      const labels = redditTopicLabels(post);
-      const $article = $("<article>", { class: "reddit-post" }).append(
-        $("<a>", {
-          class: "reddit-post-title",
-          href: post.permalink,
-          target: "_blank",
-          rel: "noopener noreferrer",
-          text: post.title
-        }),
-        $("<p>", {
-          class: "reddit-post-meta",
-          text: `${post.subreddit} · u/${post.author} · ${publishedAt} · ${formatRaceRoomNumber(post.score, 0)} Punkte · ${formatRaceRoomNumber(post.comments, 0)} Kommentare`
-        })
-      );
-
-      if (post.excerpt) {
-        $article.append($("<p>", { class: "reddit-post-excerpt", text: post.excerpt }));
-      }
-
-      if (labels.length) {
-        const $badges = $("<div>", { class: "reddit-topic-badges", "aria-label": "Erkannte Themen" });
-        labels.forEach(function (label) {
-          $badges.append($("<span>", { class: "reddit-topic-badge", text: label }));
-        });
-        $article.append($badges);
-      }
-      $list.append($article);
-    });
-
-    const firstVisible = start + 1;
-    const lastVisible = Math.min(start + REDDIT_PAGE_SIZE, redditResults.length);
-    const $pagination = $("<div>", { class: "reddit-pagination" }).append(
-      $("<button>", {
-        type: "button",
-        class: "btn btn-outline-primary btn-sm",
-        text: "Zurück",
-        disabled: redditPage === 1
-      }).on("click", function () {
-        redditPage -= 1;
-        renderRedditResults();
-      }),
-      $("<span>", {
-        class: "reddit-results-meta",
-        text: `Beiträge ${firstVisible}–${lastVisible} von ${redditResults.length} · Seite ${redditPage} von ${pageCount}`
-      }),
-      $("<button>", {
-        type: "button",
-        class: "btn btn-outline-primary btn-sm",
-        text: "Weiter",
-        disabled: redditPage === pageCount
-      }).on("click", function () {
-        redditPage += 1;
-        renderRedditResults();
-      })
-    );
-
-    $result.empty().append($list, $pagination, dataMeta("Quelle: Reddit"));
-  }
-
-  function loadRedditSearch() {
-    const query = buildRedditQuery();
-    const $button = $("#btn-reddit-search");
-    const $result = $("#reddit-result");
-
-    if (!query) {
-      showError($result, "Bitte mindestens einen Themenfilter auswählen oder einen Suchbegriff eingeben.");
-      $("#reddit-query").trigger("focus");
-      return;
-    }
-
-    beginRequest($button, "Reddit wird durchsucht …");
-    showLoading($result, "Die relevantesten öffentlichen Reddit-Beiträge werden gesucht …");
-
-    $.ajax({
-      url: API.redditSearch,
-      dataType: "json",
-      cache: false,
-      data: { q: query }
-    })
-      .done(function (payload) {
-        redditResults = payload && Array.isArray(payload.results) ? payload.results : [];
-        redditPage = 1;
-        renderRedditResults();
-      })
-      .fail(function (xhr) {
-        const message = xhr && xhr.responseJSON && xhr.responseJSON.error
-          ? xhr.responseJSON.error
-          : requestErrorMessage(xhr);
-        showError($result, message);
-      })
-      .always(function () {
-        endRequest($button);
-      });
-  }
-
   $("#btn-dashboard-location").on("click", searchDashboardLocation);
   $("#btn-cat").on("click", loadCat);
   $("#btn-brainrot").on("click", loadBrainrotMeme);
@@ -1360,7 +1206,6 @@ $(function () {
   $("#btn-map").on("click", loadMap);
   $("#btn-map-place").on("click", searchPlace);
   $("#btn-leaderboard").on("click", loadRaceRoomLeaderboard);
-  $("#btn-reddit-search").on("click", loadRedditSearch);
 
   $("#dashboard-location").on("keydown", function (event) {
     if (event.key === "Enter") {
@@ -1392,12 +1237,6 @@ $(function () {
     }
   });
 
-  $("#reddit-query").on("keydown", function (event) {
-    if (event.key === "Enter") {
-      loadRedditSearch();
-    }
-  });
-
   function loadInitialDashboard() {
     loadCat();
     loadBrainrotMeme();
@@ -1407,7 +1246,6 @@ $(function () {
     loadChargingForLenzburg();
     loadMap();
     loadRaceRoomLeaderboard();
-    loadRedditSearch();
   }
 
   function enableScrollMorph() {
