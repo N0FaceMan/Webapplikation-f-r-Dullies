@@ -8,6 +8,10 @@ git push -u origin main
 
 Die Datei `.env` wird von Git ignoriert und darf nicht veröffentlicht werden.
 
+## Live-Website
+
+- GitHub Pages: `https://n0faceman.github.io/Webapplikation-f-r-Dullies/`
+
 ## Lokale Seiten
 
 - Dashboard: `http://127.0.0.1:8000/`
